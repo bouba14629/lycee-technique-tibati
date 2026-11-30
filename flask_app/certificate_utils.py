@@ -14,6 +14,7 @@ from xml.etree import ElementTree as ET
 
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATE_PATH = BASE_DIR / "templates" / "documents" / "CERTIFICATDESCOLARITE.docx"
+PDF_TEMPLATE_PATH = BASE_DIR / "templates" / "documents" / "CERTIFICATDESCOLARITE.pdf"
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 NS = {"w": W_NS}
 ET.register_namespace("w", W_NS)
@@ -99,6 +100,83 @@ def _fallback_pdf(student, school_year: str, principal_name: str = "", certifica
     return buffer
 
 
+def _draw_fitted(canvas, text: str, x: float, y: float, max_width: float, size: float = 11,
+                 font: str = "Helvetica") -> None:
+    """Écrit une valeur dans une ligne du modèle sans la faire déborder."""
+    from reportlab.pdfbase.pdfmetrics import stringWidth
+
+    value = str(text or "")
+    current_size = size
+    while current_size > 6 and stringWidth(value, font, current_size) > max_width:
+        current_size -= 0.5
+    canvas.setFont(font, current_size)
+    canvas.drawString(x, y, value)
+
+
+def _render_imported_pdf(student, school_year: str, principal_name: str = "",
+                          certificate_number: str = "") -> BytesIO:
+    """Remplit le PDF officiel importé en conservant son fond et sa mise en page."""
+    if not PDF_TEMPLATE_PATH.is_file():
+        raise FileNotFoundError(f"Modèle PDF absent : {PDF_TEMPLATE_PATH}")
+    from reportlab.pdfgen import canvas
+    from reportlab.lib.colors import white
+    from pypdf import PdfReader, PdfWriter
+
+    father_or_mother, second_parent = _parents_text(student)
+    class_name = getattr(getattr(student, "school_class", None), "name", None) or ""
+    full_name = " ".join(part for part in (
+        (getattr(student, "first_name", "") or "").strip(),
+        (getattr(student, "last_name", "") or "").strip(),
+    ) if part)
+    year_text = str(school_year or "")
+    start, separator, end = year_text.partition("-")
+    year_label = f"{start}/{end}" if separator else year_text
+    if not year_label:
+        year_label = "202___/202__"
+    reference = str(certificate_number or "")
+    principal = str(principal_name or "").strip()
+    birth_place = str(getattr(student, "birth_place", None) or "")
+    matricule = str(getattr(student, "matricule", None) or "")
+    birth_date = _date_text(getattr(student, "dob", None))
+    buffer = BytesIO()
+    overlay = canvas.Canvas(buffer, pagesize=(595.276, 841.89))
+    # Zones blanches limitées aux pointillés du nouveau modèle, puis valeurs variables.
+    fields = [
+        (reference, 181, 549, 60, 10),              # numéro
+        (principal, 140, 503, 190, 10),             # proviseur
+        (full_name, 113, 464, 440, 11),             # élève
+        (matricule, 104, 432, 450, 10),             # matricule
+        (birth_date, 96, 398, 230, 10),             # date de naissance
+        (birth_place, 333, 398, 212, 10),            # lieu de naissance
+        (father_or_mother, 123, 370, 215, 10),       # parent 1
+        (second_parent, 340, 370, 210, 10),          # parent 2
+        (class_name, 473, 336, 80, 10),              # classe
+        (year_label, 130, 303, 92, 10),              # année scolaire
+    ]
+    for value, x, y, width, size in fields:
+        if value:
+            overlay.setFillColor(white)
+            overlay.rect(x - 1, y - 2, width + 2, size + 4, stroke=0, fill=1)
+            overlay.setFillColorRGB(0, 0, 0)
+            _draw_fitted(overlay, value, x, y, width, size)
+    overlay.setFillColor(white)
+    overlay.rect(405, 202, 57, 12, stroke=0, fill=1)
+    overlay.setFillColorRGB(0, 0, 0)
+    _draw_fitted(overlay, date.today().strftime("%d/%m/%Y"), 407, 205, 52, 9)
+    overlay.save()
+    buffer.seek(0)
+    background = PdfReader(str(PDF_TEMPLATE_PATH))
+    foreground = PdfReader(buffer)
+    page = background.pages[0]
+    page.merge_page(foreground.pages[0])
+    writer = PdfWriter()
+    writer.add_page(page)
+    result = BytesIO()
+    writer.write(result)
+    result.seek(0)
+    return result
+
+
 def _render_docx(student, school_year: str, principal_name: str, certificate_number: str = "") -> bytes:
     if not TEMPLATE_PATH.is_file():
         raise FileNotFoundError(f"Modèle absent : {TEMPLATE_PATH}")
@@ -160,9 +238,13 @@ def _render_docx(student, school_year: str, principal_name: str, certificate_num
 def render_schooling_certificate(student, school_year: str, principal_name: str = "") -> BytesIO:
     """Retourne le certificat PDF prêt à être envoyé par Flask."""
     try:
-        output = BytesIO(_render_docx(student, school_year, principal_name))
-        output.seek(0)
-        return output
+        return _render_imported_pdf(student, school_year, principal_name)
     except Exception as exc:
-        LOGGER.exception("Conversion du certificat DOCX impossible; utilisation du PDF de secours: %s", exc)
-        return _fallback_pdf(student, school_year, principal_name)
+        LOGGER.exception("Remplissage du nouveau modèle PDF impossible; essai DOCX historique: %s", exc)
+        try:
+            output = BytesIO(_render_docx(student, school_year, principal_name))
+            output.seek(0)
+            return output
+        except Exception as docx_exc:
+            LOGGER.exception("Conversion du certificat DOCX impossible; utilisation du PDF de secours: %s", docx_exc)
+            return _fallback_pdf(student, school_year, principal_name)
