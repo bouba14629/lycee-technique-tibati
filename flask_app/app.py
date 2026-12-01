@@ -718,6 +718,9 @@ def dashboard():
         return render_template("dashboard_intendant.html", tuition_stats=tuition_stats,
                                paid_students=paid_students)
 
+    if role == "chef_apps":
+        return render_template("dashboard_apps.html")
+
     if role in ("chef_travaux", "chef_crm"):
         from utils import user_scoped_department_ids
         scoped_ids = user_scoped_department_ids(user) if role == "chef_travaux" else None

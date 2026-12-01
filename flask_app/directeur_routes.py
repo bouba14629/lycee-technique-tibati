@@ -286,7 +286,7 @@ def dir_user_new():
         section_id = request.form.get("section_id", type=int)
         grade = request.form.get("grade", "").strip()
         valid_roles = ("directeur", "censeur", "censeur_crm", "surveillant_general", "conseiller_orientation",
-                       "chef_orientation", "chef_travaux", "chef_crm", "intendant", "enseignant")
+                       "chef_orientation", "chef_travaux", "chef_crm", "intendant", "chef_apps", "enseignant")
         if not full_name or role not in valid_roles:
             flash("Nom complet et rôle valides requis (les élèves/parents sont créés via Inscription).", "warning")
             return redirect(url_for("dir_user_new"))
