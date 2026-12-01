@@ -5,9 +5,12 @@ import csv
 import re
 import unicodedata
 import time
+import zipfile
+from io import BytesIO
 from datetime import date, timedelta
 from urllib.request import Request, urlopen
 from flask import render_template, request, redirect, url_for, flash, session, abort
+from werkzeug.datastructures import FileStorage
 from app import app, db
 from models import (
     User, Section, Department, SchoolClass, Subject, Teacher, Parent, Student, Grade,
@@ -106,6 +109,86 @@ def save_student_photo(file_storage, matricule):
             return json.loads(response.read().decode("utf-8"))["url"]
     except Exception:
         return None
+
+
+def _photo_import_key(value):
+    """Normalise un matricule ou un nom de fichier pour l’association d’une photo."""
+    normalized = unicodedata.normalize("NFKD", str(value or ""))
+    without_accents = "".join(char for char in normalized if not unicodedata.combining(char))
+    return re.sub(r"[^a-z0-9]", "", without_accents.lower())
+
+
+@app.route("/eleves/photos/import", methods=["POST"])
+@roles_required("directeur")
+def students_photos_import():
+    """Associe une archive de photos aux élèves sans modifier leurs autres données."""
+    archive_file = request.files.get("photos_zip")
+    return_class_id = request.form.get("class_id", type=int)
+    if not archive_file or not archive_file.filename:
+        flash("Veuillez sélectionner une archive ZIP de photos.", "warning")
+        return redirect(url_for("students_list", class_id=return_class_id))
+
+    students = Student.query.all()
+    by_key = {}
+    for student in students:
+        for value in (student.matricule, student.full_name):
+            key = _photo_import_key(value)
+            if key and key not in by_key:
+                by_key[key] = student
+    matched = saved = skipped = invalid = 0
+    names_seen = set()
+    try:
+        with zipfile.ZipFile(archive_file.stream) as archive:
+            image_names = [name for name in archive.namelist()
+                           if not name.endswith("/") and
+                           os.path.splitext(os.path.basename(name))[1].lower().lstrip(".") in ALLOWED_PHOTO_EXT]
+            if len(image_names) > 500:
+                raise ValueError("l’archive contient plus de 500 photos")
+            for name in image_names:
+                info = archive.getinfo(name)
+                if info.file_size > 5 * 1024 * 1024:
+                    invalid += 1
+                    continue
+                filename = os.path.basename(name)
+                stem = os.path.splitext(filename)[0]
+                key = _photo_import_key(stem)
+                if not key or key in names_seen:
+                    skipped += 1
+                    continue
+                names_seen.add(key)
+                student = by_key.get(key)
+                if not student:
+                    skipped += 1
+                    continue
+                matched += 1
+                image_bytes = archive.read(name)
+                try:
+                    from PIL import Image
+                    with Image.open(BytesIO(image_bytes)) as image:
+                        image.verify()
+                except Exception:
+                    invalid += 1
+                    continue
+                saved_photo = save_student_photo(
+                    FileStorage(stream=BytesIO(image_bytes), filename=filename), student.matricule)
+                if saved_photo:
+                    student.photo = saved_photo
+                    saved += 1
+                else:
+                    invalid += 1
+        db.session.commit()
+    except (zipfile.BadZipFile, ValueError) as exc:
+        db.session.rollback()
+        flash(f"Archive de photos invalide : {exc}.", "danger")
+        return redirect(url_for("students_list", class_id=return_class_id))
+    except Exception:
+        db.session.rollback()
+        flash("L’importation des photos a échoué ; aucune donnée élève n’a été modifiée.", "danger")
+        return redirect(url_for("students_list", class_id=return_class_id))
+
+    flash(f"Photos groupées : {saved} enregistrée(s), {matched - saved} reconnue(s) mais non enregistrée(s), "
+          f"{skipped} ignorée(s), {invalid} invalide(s).", "success" if saved else "warning")
+    return redirect(url_for("students_list", class_id=return_class_id))
 
 
 # ----------------------------------------------------------- utilisateurs ---

@@ -9,6 +9,8 @@
   .alphabet-index button { background:#fff; border:1px solid rgba(11,37,69,.2); border-radius:6px; color:var(--navy-800); font-size:12px; font-weight:700; min-width:28px; padding:4px 7px; }
   .alphabet-index button:hover, .alphabet-index button.is-active { background:var(--navy-900); color:#fff; }
   .alphabet-index button:focus-visible { outline:3px solid rgba(201,162,39,.45); outline-offset:2px; }
+  .group-photo-import { border:1px solid rgba(11,37,69,.16); border-radius:10px; background:#f8fafc; padding:12px 14px; margin-bottom:16px; }
+  .group-photo-import small { color:#536477; }
 </style>
 {% endblock %}
 {% block content %}
@@ -27,6 +29,17 @@
     <a href="{{ url_for('student_enroll', return_class_id=class_id) }}" class="btn-ltt-gold ms-auto"><i class="bi bi-clipboard2-plus-fill"></i> Nouvelle inscription</a>
     {% endif %}
   </form>
+  {% if current_user.role == 'directeur' %}
+  <div class="group-photo-import no-print">
+    <form method="POST" action="{{ url_for('students_photos_import') }}" enctype="multipart/form-data" class="d-flex gap-2 align-items-center flex-wrap">
+      <input type="hidden" name="class_id" value="{{ class_id or '' }}">
+      <strong><i class="bi bi-images"></i> Photos groupées</strong>
+      <input type="file" name="photos_zip" class="form-control" style="max-width:360px;" accept=".zip,application/zip" required>
+      <button type="submit" class="btn-ltt-gold"><i class="bi bi-cloud-arrow-up-fill"></i> Importer les photos</button>
+      <small>ZIP contenant des images nommées avec le matricule (ex. <code>MAT-001.jpg</code>) ou le nom complet de l’élève. Formats : JPG, PNG, WEBP ; 5 Mo maximum par photo.</small>
+    </form>
+  </div>
+  {% endif %}
   {% if current_user.role == 'directeur' %}<div class="alphabet-index" data-alphabet-index data-target="#students-list-body" aria-label="Filtrer les élèves par première lettre du nom">
     <span class="index-label">Nom :</span>
     <button type="button" class="is-active" data-letter="" aria-pressed="true">Tous</button>
