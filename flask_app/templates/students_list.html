@@ -34,9 +34,9 @@
     <form method="POST" action="{{ url_for('students_photos_import') }}" enctype="multipart/form-data" class="d-flex gap-2 align-items-center flex-wrap">
       <input type="hidden" name="class_id" value="{{ class_id or '' }}">
       <strong><i class="bi bi-images"></i> Photos groupées</strong>
-      <input type="file" name="photos_zip" class="form-control" style="max-width:360px;" accept=".zip,application/zip" required>
+      <input type="file" name="photos" class="form-control" style="max-width:360px;" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple required>
       <button type="submit" class="btn-ltt-gold"><i class="bi bi-cloud-arrow-up-fill"></i> Importer les photos</button>
-      <small>ZIP contenant des images nommées avec le matricule (ex. <code>MAT-001.jpg</code>) ou le nom complet de l’élève. Formats : JPG, PNG, WEBP ; 5 Mo maximum par photo.</small>
+      <small>Sélectionnez plusieurs images nommées avec le matricule (ex. <code>MAT-001.jpg</code>) ou le nom complet de l’élève. Formats : JPG, JPEG, PNG et WEBP ; 5 Mo maximum par photo, 500 photos maximum.</small>
     </form>
   </div>
   {% endif %}

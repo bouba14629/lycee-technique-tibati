@@ -5,7 +5,6 @@ import csv
 import re
 import unicodedata
 import time
-import zipfile
 from io import BytesIO
 from datetime import date, timedelta
 from urllib.request import Request, urlopen
@@ -79,6 +78,8 @@ def gen_username(full_name):
 
 UPLOAD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "uploads", "students")
 ALLOWED_PHOTO_EXT = {"jpg", "jpeg", "png", "webp"}
+MAX_GROUP_PHOTOS = 500
+MAX_PHOTO_BYTES = 5 * 1024 * 1024
 
 
 def save_student_photo(file_storage, matricule):
@@ -121,11 +122,14 @@ def _photo_import_key(value):
 @app.route("/eleves/photos/import", methods=["POST"])
 @roles_required("directeur")
 def students_photos_import():
-    """Associe une archive de photos aux élèves sans modifier leurs autres données."""
-    archive_file = request.files.get("photos_zip")
+    """Associe une sélection de photos aux élèves sans modifier leurs autres données."""
+    photo_files = [item for item in request.files.getlist("photos") if item and item.filename]
     return_class_id = request.form.get("class_id", type=int)
-    if not archive_file or not archive_file.filename:
-        flash("Veuillez sélectionner une archive ZIP de photos.", "warning")
+    if not photo_files:
+        flash("Veuillez sélectionner au moins une photo.", "warning")
+        return redirect(url_for("students_list", class_id=return_class_id))
+    if len(photo_files) > MAX_GROUP_PHOTOS:
+        flash(f"La sélection contient trop de photos (maximum : {MAX_GROUP_PHOTOS}).", "danger")
         return redirect(url_for("students_list", class_id=return_class_id))
 
     students = Student.query.all()
@@ -138,48 +142,45 @@ def students_photos_import():
     matched = saved = skipped = invalid = 0
     names_seen = set()
     try:
-        with zipfile.ZipFile(archive_file.stream) as archive:
-            image_names = [name for name in archive.namelist()
-                           if not name.endswith("/") and
-                           os.path.splitext(os.path.basename(name))[1].lower().lstrip(".") in ALLOWED_PHOTO_EXT]
-            if len(image_names) > 500:
-                raise ValueError("l’archive contient plus de 500 photos")
-            for name in image_names:
-                info = archive.getinfo(name)
-                if info.file_size > 5 * 1024 * 1024:
-                    invalid += 1
-                    continue
-                filename = os.path.basename(name)
-                stem = os.path.splitext(filename)[0]
-                key = _photo_import_key(stem)
-                if not key or key in names_seen:
-                    skipped += 1
-                    continue
-                names_seen.add(key)
-                student = by_key.get(key)
-                if not student:
-                    skipped += 1
-                    continue
-                matched += 1
-                image_bytes = archive.read(name)
-                try:
-                    from PIL import Image
-                    with Image.open(BytesIO(image_bytes)) as image:
-                        image.verify()
-                except Exception:
-                    invalid += 1
-                    continue
-                saved_photo = save_student_photo(
-                    FileStorage(stream=BytesIO(image_bytes), filename=filename), student.matricule)
-                if saved_photo:
-                    student.photo = saved_photo
-                    saved += 1
-                else:
-                    invalid += 1
+        for uploaded_file in photo_files:
+            filename = os.path.basename(uploaded_file.filename or "")
+            ext = os.path.splitext(filename)[1].lower().lstrip(".")
+            if ext not in ALLOWED_PHOTO_EXT:
+                invalid += 1
+                continue
+            image_bytes = uploaded_file.read()
+            if not image_bytes or len(image_bytes) > MAX_PHOTO_BYTES:
+                invalid += 1
+                continue
+            stem = os.path.splitext(filename)[0]
+            key = _photo_import_key(stem)
+            if not key or key in names_seen:
+                skipped += 1
+                continue
+            names_seen.add(key)
+            student = by_key.get(key)
+            if not student:
+                skipped += 1
+                continue
+            matched += 1
+            try:
+                from PIL import Image
+                with Image.open(BytesIO(image_bytes)) as image:
+                    image.verify()
+            except Exception:
+                invalid += 1
+                continue
+            saved_photo = save_student_photo(
+                FileStorage(stream=BytesIO(image_bytes), filename=filename), student.matricule)
+            if saved_photo:
+                student.photo = saved_photo
+                saved += 1
+            else:
+                invalid += 1
         db.session.commit()
-    except (zipfile.BadZipFile, ValueError) as exc:
+    except ValueError as exc:
         db.session.rollback()
-        flash(f"Archive de photos invalide : {exc}.", "danger")
+        flash(f"Sélection de photos invalide : {exc}.", "danger")
         return redirect(url_for("students_list", class_id=return_class_id))
     except Exception:
         db.session.rollback()
