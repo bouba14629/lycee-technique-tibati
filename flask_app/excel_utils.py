@@ -1,7 +1,5 @@
-import base64
 from io import BytesIO
 from openpyxl import Workbook
-from openpyxl.drawing.image import Image as XLImage
 from openpyxl.styles import Font, Alignment, Border, Side, PatternFill
 from openpyxl.utils import get_column_letter
 
@@ -637,49 +635,34 @@ def teacher_presence_workbook(teacher, rows, date_from="", date_to=""):
     return output
 
 
-def students_workbook(students, title, qr_data_uris=None):
+def students_workbook(students, title):
     wb = Workbook()
     ws = wb.active
     ws.title = "Élèves"
-    widths = [14, 24, 8, 16, 22, 24, 16, 18, 30, 24, 18]
+    widths = [14, 24, 8, 16, 22, 24, 16, 18, 30, 24]
     for i, w in enumerate(widths, start=1):
         ws.column_dimensions[get_column_letter(i)].width = w
     _header(ws, 1, len(widths), title)
     r = 3
     headers = ["Matricule", "Nom complet", "Sexe", "Date naissance", "Lieu de naissance",
-               "Date et Lieu de naissance", "Classe", "Statut", "Adresse", "Parent(s)",
-               "Code QR — Bulletin annuel"]
+               "Date et Lieu de naissance", "Classe", "Statut", "Adresse", "Parent(s)"]
     for i, h in enumerate(headers, start=1):
         c = ws.cell(row=r, column=i, value=h)
         c.font = Font(bold=True, size=9.5, color=NAVY)
         c.fill = PatternFill("solid", fgColor=CREAM)
         c.border = BORDER
     r += 1
-    qr_data_uris = qr_data_uris or {}
     for s in students:
         birth_date = s.dob.strftime("%d/%m/%Y") if s.dob else ""
         birth_place = s.birth_place or ""
         date_and_place = " — ".join(part for part in (birth_date, birth_place) if part)
         vals = [s.matricule, s.full_name, s.sex or "", birth_date, birth_place, date_and_place,
                 s.school_class.name if s.school_class else "", s.status, s.address or "",
-                ", ".join(p.user.full_name for p in s.parents), ""]
+                ", ".join(p.user.full_name for p in s.parents)]
         for i, v in enumerate(vals, start=1):
             c = ws.cell(row=r, column=i, value=v)
             c.border = BORDER
             c.font = Font(size=9.5)
-            c.alignment = Alignment(vertical="center", wrap_text=(i == 11))
-        qr_data_uri = qr_data_uris.get(getattr(s, "id", None))
-        if qr_data_uri and qr_data_uri.startswith("data:image/") and "," in qr_data_uri:
-            try:
-                image_bytes = base64.b64decode(qr_data_uri.split(",", 1)[1])
-                qr_image = XLImage(BytesIO(image_bytes))
-                qr_image.width = 78
-                qr_image.height = 78
-                ws.add_image(qr_image, f"K{r}")
-                ws.row_dimensions[r].height = 62
-            except Exception:
-                # Une image QR indisponible ne doit jamais empêcher l’export Excel.
-                pass
         r += 1
     wb_io = BytesIO()
     wb.save(wb_io)
