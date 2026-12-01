@@ -955,6 +955,7 @@ def students_list():
 def students_export():
     from flask import send_file
     from excel_utils import students_workbook
+    from bulletin_qr import bulletin_qr_data_uri
     class_id = request.args.get("class_id", type=int)
     search = request.args.get("q", "").strip()
     q = Student.query
@@ -967,7 +968,8 @@ def students_export():
         like = f"%{search}%"
         q = q.filter(db.or_(Student.first_name.ilike(like), Student.last_name.ilike(like), Student.matricule.ilike(like)))
     students = q.order_by(db.func.lower(Student.last_name), db.func.lower(Student.first_name)).all()
-    wb_io = students_workbook(students, "LYCÉE TECHNIQUE DE TIBATI — LISTE DES ÉLÈVES")
+    qr_data_uris = {student.id: bulletin_qr_data_uri(student, "Annuel") for student in students}
+    wb_io = students_workbook(students, "LYCÉE TECHNIQUE DE TIBATI — LISTE DES ÉLÈVES", qr_data_uris=qr_data_uris)
     return send_file(wb_io, mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                       as_attachment=True, download_name="LTT_eleves.xlsx")
 
