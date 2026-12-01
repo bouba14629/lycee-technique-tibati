@@ -12,6 +12,7 @@ required_labels = [
     "Informations",
     "Liste des Fournitures",
     "Inscriptions",
+    "Spécialités",
     "Services",
     "Bibliothèque",
     "Censorat",
