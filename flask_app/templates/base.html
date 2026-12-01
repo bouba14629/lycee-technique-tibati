@@ -233,7 +233,7 @@
       {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
           {% for category, message in messages %}
-            <div class="alert alert-{{ 'danger' if category=='danger' else category }} alert-dismissible fade show" role="alert" style="border-radius:12px;">
+            <div class="alert alert-{{ 'warning' if category=='photo_unmatched' else ('danger' if category=='danger' else category) }} alert-dismissible fade show" role="alert" style="border-radius:12px;{{ ' white-space:pre-line;' if category=='photo_unmatched' else '' }}">
               {{ message }}
               <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>

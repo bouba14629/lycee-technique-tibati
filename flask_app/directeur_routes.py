@@ -140,6 +140,7 @@ def students_photos_import():
             if key and key not in by_key:
                 by_key[key] = student
     matched = saved = skipped = invalid = 0
+    unmatched_names = []
     names_seen = set()
     try:
         for uploaded_file in photo_files:
@@ -160,6 +161,7 @@ def students_photos_import():
             names_seen.add(key)
             student = by_key.get(key)
             if not student:
+                unmatched_names.append(filename)
                 skipped += 1
                 continue
             matched += 1
@@ -189,6 +191,11 @@ def students_photos_import():
 
     flash(f"Photos groupées : {saved} enregistrée(s), {matched - saved} reconnue(s) mais non enregistrée(s), "
           f"{skipped} ignorée(s), {invalid} invalide(s).", "success" if saved else "warning")
+    if unmatched_names:
+        details = "Photos dont le matricule ou le nom n’a pas été retrouvé :\n" + "\n".join(
+            f"- {name}" for name in unmatched_names
+        )
+        flash(details, "photo_unmatched")
     return redirect(url_for("students_list", class_id=return_class_id))
 
 

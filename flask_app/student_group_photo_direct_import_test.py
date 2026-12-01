@@ -68,13 +68,16 @@ try:
                     (make_image("JPEG"), "DIRECT-001.jpg"),
                     (make_image("PNG"), "DIRECT-002.png"),
                     (make_image("WEBP"), "DIRECT-002.webp"),
+                    (make_image("JPEG"), "DIRECT-999.jpg"),
                     (io.BytesIO(b"not-an-image"), "DIRECT-001.jpeg"),
                     (io.BytesIO(b"text"), "DIRECT-999.gif"),
                 ],
             },
             content_type="multipart/form-data",
+            follow_redirects=True,
         )
-        assert response.status_code in (302, 303)
+        assert response.status_code == 200
+        assert b"DIRECT-999.jpg" in response.data
         with app.app_context():
             assert Student.query.filter_by(matricule="DIRECT-001").one().photo == "/manus-storage/students/DIRECT-001.jpg"
             assert Student.query.filter_by(matricule="DIRECT-002").one().photo == "/manus-storage/students/DIRECT-002.jpg"
