@@ -5,6 +5,8 @@ import csv
 import re
 import unicodedata
 import time
+import base64
+import zipfile
 from io import BytesIO
 from datetime import date, timedelta
 from urllib.request import Request, urlopen
@@ -117,6 +119,27 @@ def _photo_import_key(value):
     normalized = unicodedata.normalize("NFKD", str(value or ""))
     without_accents = "".join(char for char in normalized if not unicodedata.combining(char))
     return re.sub(r"[^a-z0-9]", "", without_accents.lower())
+
+
+def _safe_qr_path_part(value, fallback):
+    """Nettoie un nom de classe/élève sans perdre les caractères lisibles."""
+    cleaned = unicodedata.normalize("NFKC", str(value or "")).strip()
+    cleaned = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip(" .")
+    return cleaned or fallback
+
+
+def _qr_png_bytes(student):
+    """Retourne les octets PNG du QR annuel utilisé dans les bulletins."""
+    from bulletin_qr import bulletin_qr_data_uri
+
+    data_uri = bulletin_qr_data_uri(student, "Annuel")
+    if not data_uri or "," not in data_uri:
+        return None
+    try:
+        return base64.b64decode(data_uri.split(",", 1)[1], validate=True)
+    except (ValueError, TypeError):
+        return None
 
 
 @app.route("/eleves/photos/import", methods=["POST"])
@@ -972,6 +995,72 @@ def students_export():
     wb_io = students_workbook(students, "LYCÉE TECHNIQUE DE TIBATI — LISTE DES ÉLÈVES", qr_data_uris=qr_data_uris)
     return send_file(wb_io, mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                       as_attachment=True, download_name="LTT_eleves.xlsx")
+
+
+@app.route("/eleves/<int:student_id>/qr-annuel.png")
+@roles_required("directeur", "censeur", "surveillant_general", "conseiller_orientation", "enseignant")
+def student_annual_qr_download(student_id):
+    from flask import send_file
+    from utils import user_scoped_class_ids
+
+    student = Student.query.get_or_404(student_id)
+    user = User.query.get(session["user_id"])
+    if session.get("role") == "enseignant" and student.class_id not in _teacher_class_ids():
+        abort(403)
+    if session.get("role") == "surveillant_general":
+        allowed_ids = user_scoped_class_ids(user)
+        if allowed_ids is not None and student.class_id not in allowed_ids:
+            abort(403)
+    qr_bytes = _qr_png_bytes(student)
+    if not qr_bytes:
+        abort(404)
+    filename = f"{_safe_qr_path_part(student.full_name, student.matricule)}.png"
+    return send_file(BytesIO(qr_bytes), mimetype="image/png", as_attachment=True, download_name=filename)
+
+
+@app.route("/eleves/qr-annuels.zip")
+@roles_required("directeur", "censeur", "surveillant_general", "conseiller_orientation", "enseignant")
+def students_annual_qr_zip():
+    from flask import send_file
+    from utils import user_scoped_class_ids
+
+    class_id = request.args.get("class_id", type=int)
+    search = request.args.get("q", "").strip()
+    q = Student.query
+    user = User.query.get(session["user_id"])
+    if session.get("role") == "enseignant":
+        allowed_ids = _teacher_class_ids()
+        q = q.filter(Student.class_id.in_(allowed_ids)) if allowed_ids else q.filter(db.false())
+    elif session.get("role") == "surveillant_general":
+        allowed_ids = user_scoped_class_ids(user)
+        if allowed_ids is not None:
+            q = q.filter(Student.class_id.in_(allowed_ids)) if allowed_ids else q.filter(db.false())
+    if class_id:
+        q = q.filter_by(class_id=class_id)
+    if search:
+        like = f"%{search}%"
+        q = q.filter(db.or_(Student.first_name.ilike(like), Student.last_name.ilike(like), Student.matricule.ilike(like)))
+    students = q.order_by(db.func.lower(Student.last_name), db.func.lower(Student.first_name)).all()
+
+    output = BytesIO()
+    used_paths = set()
+    with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for student in students:
+            qr_bytes = _qr_png_bytes(student)
+            if not qr_bytes:
+                continue
+            class_name = _safe_qr_path_part(
+                student.school_class.name if student.school_class else "Classe non renseignée",
+                "Classe_non_renseignee",
+            )
+            student_name = _safe_qr_path_part(student.full_name, student.matricule)
+            archive_path = f"{class_name}/{student_name}.png"
+            if archive_path in used_paths:
+                archive_path = f"{class_name}/{student_name} - {student.matricule}.png"
+            used_paths.add(archive_path)
+            archive.writestr(archive_path, qr_bytes)
+    output.seek(0)
+    return send_file(output, mimetype="application/zip", as_attachment=True, download_name="LTT_QR_annuels.zip")
 
 
 @app.route("/eleves/export.pdf")
