@@ -52,6 +52,8 @@ def test_sanctioned_students_views_use_bulletin_exclusion_type():
     assert "Dernière sanction" not in excel
     assert "class_id=None" in route
     assert "available_classes" in route
+    assert "available_classes = SchoolClass.query.order_by" in route
+    assert "available_class_ids = {item.id for item in SchoolClass.query.with_entities(SchoolClass.id).all()}" in route
     surveillant_block = base.split("current_user.role == 'surveillant_general'", 1)[1].split("{% endif %}", 1)[0]
     assert "Élèves (sanctions/récompenses)" not in surveillant_block
 

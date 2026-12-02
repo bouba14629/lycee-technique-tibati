@@ -1687,10 +1687,7 @@ def censeur_bulletins_class_pdf(class_id):
 
 def _sanctioned_students_query(user, search, date_from, date_to, class_id=None):
     """Retourne les élèves du périmètre avec sanctions et absences préchargées."""
-    scoped_class_ids = user_scoped_class_ids(user) if user.role == "surveillant_general" else None
     q = Student.query.options(selectinload(Student.sanctions), selectinload(Student.attendances))
-    if scoped_class_ids is not None:
-        q = q.filter(Student.class_id.in_(scoped_class_ids))
     if class_id:
         q = q.filter(Student.class_id == class_id)
     if search:
@@ -1803,9 +1800,7 @@ def surveillant_sanctions():
     search = request.args.get("q", "").strip()
     date_from = parse_date(request.args.get("date_from", ""))
     date_to = parse_date(request.args.get("date_to", ""))
-    scoped_ids = user_scoped_class_ids(user) or []
-    available_classes = (SchoolClass.query.filter(SchoolClass.id.in_(scoped_ids))
-                         .order_by(db.func.lower(SchoolClass.name)).all())
+    available_classes = SchoolClass.query.order_by(db.func.lower(SchoolClass.name)).all()
     class_id = request.args.get("class_id", type=int)
     if class_id not in {item.id for item in available_classes}:
         class_id = None
@@ -1829,8 +1824,7 @@ def surveillant_sanctions_export():
     search = request.args.get("q", "").strip()
     date_from = parse_date(request.args.get("date_from", ""))
     date_to = parse_date(request.args.get("date_to", ""))
-    scoped_ids = user_scoped_class_ids(user) or []
-    available_class_ids = {item.id for item in SchoolClass.query.filter(SchoolClass.id.in_(scoped_ids)).all()}
+    available_class_ids = {item.id for item in SchoolClass.query.with_entities(SchoolClass.id).all()}
     class_id = request.args.get("class_id", type=int)
     if class_id not in available_class_ids:
         class_id = None
