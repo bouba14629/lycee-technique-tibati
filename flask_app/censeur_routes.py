@@ -1,4 +1,6 @@
 from datetime import date, datetime, timedelta
+import re
+import unicodedata
 from flask import render_template, request, redirect, url_for, flash, session, abort
 from sqlalchemy import and_, or_
 from sqlalchemy.orm import joinedload, selectinload
@@ -1684,19 +1686,69 @@ def censeur_bulletins_class_pdf(class_id):
 
 
 def _sanctioned_students_query(user, search, date_from, date_to):
-    from models import Sanction
+    """Retourne les élèves dont les bulletins contiennent une exclusion."""
     scoped_class_ids = user_scoped_class_ids(user) if user.role == "surveillant_general" else None
-    q = Sanction.query.join(Student)
+    q = Student.query
     if scoped_class_ids is not None:
         q = q.filter(Student.class_id.in_(scoped_class_ids))
-    if date_from:
-        q = q.filter(Sanction.date >= date_from)
-    if date_to:
-        q = q.filter(Sanction.date <= date_to)
     if search:
         like = f"%{search}%"
         q = q.filter(db.or_(Student.first_name.ilike(like), Student.last_name.ilike(like), Student.matricule.ilike(like)))
-    return q.order_by(Sanction.date.desc()).all()
+    students = q.order_by(db.func.lower(Student.first_name), db.func.lower(Student.last_name)).all()
+    return [student for student in students if _student_exclusion_types(student, date_from, date_to)]
+
+
+_EXCLUSION_DAYS = (3, 4, 5, 8, 10)
+
+
+def _normalize_exclusion_type(value):
+    """Normalise un libellé du bulletin vers les types affichés dans la liste."""
+    if not value:
+        return None
+    text = unicodedata.normalize("NFKD", str(value)).encode("ascii", "ignore").decode().casefold()
+    if any(marker in text for marker in ("definitive", "definitivement", "definitif")):
+        return "Exclusion définitive"
+    if "exclu" not in text and "exclusion" not in text and not re.search(r"\b(?:0?[3458]|10)\s*(?:jours?|j)\b", text):
+        return None
+    match = re.search(r"\b(3|03|4|04|5|05|8|08|10)\s*(?:jours?|j)\b", text)
+    if not match:
+        return None
+    days = int(match.group(1))
+    return f"Exclusion de {days:02d} jours" if days in _EXCLUSION_DAYS else None
+
+
+def _student_exclusion_types(student, date_from=None, date_to=None):
+    """Retourne les exclusions issues des bulletins et des motifs de sanctions."""
+    values = []
+    cache = {}
+    for term in TERMS:
+        data = bulletin_data(student, term, _cache=cache) or {}
+        values.append(data.get("conduct_exclusion_label"))
+        values.extend(data.get("exclusions") or [])
+    annual = annual_bulletin_data(student, _cache=cache) or {}
+    values.append(annual.get("conduct_exclusion_label"))
+    for sanction in student.sanctions:
+        if date_from and (not sanction.date or sanction.date < date_from):
+            continue
+        if date_to and (not sanction.date or sanction.date > date_to):
+            continue
+        values.extend((sanction.type, sanction.description))
+    result = []
+    for value in values:
+        raw = value.get("type") if hasattr(value, "type") else value
+        label = _normalize_exclusion_type(raw)
+        if label and label not in result:
+            result.append(label)
+    return result
+
+
+def _sanction_rows(user, search, date_from, date_to):
+    return [{
+        "student": student,
+        "nb_sanctions": Sanction.query.filter_by(student_id=student.id).count(),
+        "absence_hours": _absence_hours(student.id),
+        "sanction_type": " / ".join(_student_exclusion_types(student, date_from, date_to)),
+    } for student in _sanctioned_students_query(user, search, date_from, date_to)]
 
 
 def _absence_hours(student_id):
@@ -1719,19 +1771,7 @@ def surveillant_sanctions():
     search = request.args.get("q", "").strip()
     date_from = parse_date(request.args.get("date_from", ""))
     date_to = parse_date(request.args.get("date_to", ""))
-    sanctions = _sanctioned_students_query(user, search, date_from, date_to)
-    rows = []
-    seen = set()
-    for s in sanctions:
-        if s.student_id in seen:
-            continue
-        seen.add(s.student_id)
-        rows.append({
-            "student": s.student,
-            "nb_sanctions": Sanction.query.filter_by(student_id=s.student_id).count(),
-            "absence_hours": _absence_hours(s.student_id),
-            "last_sanction": s,
-        })
+    rows = _sanction_rows(user, search, date_from, date_to)
     return render_template("surveillant_sanctions.html", rows=rows, search=search,
                             date_from=request.args.get("date_from", ""), date_to=request.args.get("date_to", ""))
 
@@ -1746,19 +1786,7 @@ def surveillant_sanctions_export():
     search = request.args.get("q", "").strip()
     date_from = parse_date(request.args.get("date_from", ""))
     date_to = parse_date(request.args.get("date_to", ""))
-    sanctions = _sanctioned_students_query(user, search, date_from, date_to)
-    rows = []
-    seen = set()
-    for s in sanctions:
-        if s.student_id in seen:
-            continue
-        seen.add(s.student_id)
-        rows.append({
-            "student": s.student,
-            "nb_sanctions": Sanction.query.filter_by(student_id=s.student_id).count(),
-            "absence_hours": _absence_hours(s.student_id),
-            "last_sanction": s,
-        })
+    rows = _sanction_rows(user, search, date_from, date_to)
     wb_io = sanctions_workbook(rows)
     return send_file(wb_io, mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                       as_attachment=True, download_name="LTT_eleves_sanctionnes.xlsx")
