@@ -488,12 +488,12 @@ def sanctions_workbook(rows):
     wb = Workbook()
     ws = wb.active
     ws.title = "Sanctions"
-    widths = [24, 14, 16, 10, 14, 30]
+    widths = [24, 14, 16, 14, 30]
     for i, w in enumerate(widths, start=1):
         ws.column_dimensions[get_column_letter(i)].width = w
     _header(ws, 1, len(widths), "LYCÉE TECHNIQUE DE TIBATI — ÉLÈVES SANCTIONNÉS")
     r = 3
-    headers = ["Nom complet", "Matricule", "Classe", "Nb sanctions", "Heures d'absence", "Type de sanction"]
+    headers = ["Nom complet", "Matricule", "Classe", "Heures d'absence", "Type de sanction"]
     for i, h in enumerate(headers, start=1):
         c = ws.cell(row=r, column=i, value=h)
         c.font = Font(bold=True, size=9.5, color=NAVY)
@@ -503,7 +503,7 @@ def sanctions_workbook(rows):
     for row in rows:
         s = row["student"]
         vals = [s.full_name, s.matricule, s.school_class.name if s.school_class else "",
-                row["nb_sanctions"], row["absence_hours"], row["sanction_type"]]
+                row["absence_hours"], row["sanction_type"]]
         for i, v in enumerate(vals, start=1):
             c = ws.cell(row=r, column=i, value=v)
             c.border = BORDER

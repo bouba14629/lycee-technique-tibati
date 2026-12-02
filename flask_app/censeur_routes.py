@@ -1765,7 +1765,6 @@ def _sanction_rows(user, search, date_from, date_to):
                     and (not date_to or (a.date and a.date <= date_to))]
         rows.append({
             "student": student,
-            "nb_sanctions": len(student.sanctions),
             "absence_hours": _absence_hours_from_records(absences),
             "sanction_type": " / ".join(_student_exclusion_types(student, date_from, date_to)),
         })
