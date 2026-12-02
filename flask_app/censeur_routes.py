@@ -1685,20 +1685,25 @@ def censeur_bulletins_class_pdf(class_id):
     return send_file(pdf, mimetype="application/pdf", as_attachment=not inline_preview, download_name=filename)
 
 
-def _sanctioned_students_query(user, search, date_from, date_to):
-    """Retourne les élèves dont les bulletins contiennent une exclusion."""
+def _sanctioned_students_query(user, search, date_from, date_to, class_id=None):
+    """Retourne les élèves du périmètre avec sanctions et absences préchargées."""
     scoped_class_ids = user_scoped_class_ids(user) if user.role == "surveillant_general" else None
     q = Student.query.options(selectinload(Student.sanctions), selectinload(Student.attendances))
     if scoped_class_ids is not None:
         q = q.filter(Student.class_id.in_(scoped_class_ids))
+    if class_id:
+        q = q.filter(Student.class_id == class_id)
     if search:
         like = f"%{search}%"
         q = q.filter(db.or_(Student.first_name.ilike(like), Student.last_name.ilike(like), Student.matricule.ilike(like)))
-    students = q.order_by(db.func.lower(Student.first_name), db.func.lower(Student.last_name)).all()
-    return [student for student in students if _student_exclusion_types(student, date_from, date_to)]
+    return q.order_by(db.func.lower(Student.first_name), db.func.lower(Student.last_name)).all()
 
 
 _EXCLUSION_DAYS = (3, 4, 5, 8, 10)
+EXCLUSION_TYPE_OPTIONS = (
+    "Exclusion définitive", "Exclusion de 03 jours", "Exclusion de 04 jours",
+    "Exclusion de 05 jours", "Exclusion de 08 jours", "Exclusion de 10 jours",
+)
 
 
 def _normalize_exclusion_type(value):
@@ -1757,16 +1762,19 @@ def _student_exclusion_types(student, date_from=None, date_to=None):
     return result
 
 
-def _sanction_rows(user, search, date_from, date_to):
+def _sanction_rows(user, search, date_from, date_to, class_id=None, exclusion_type=None):
     rows = []
-    for student in _sanctioned_students_query(user, search, date_from, date_to):
+    for student in _sanctioned_students_query(user, search, date_from, date_to, class_id=class_id):
         absences = [a for a in student.attendances if a.type == "Absence"
                     and (not date_from or (a.date and a.date >= date_from))
                     and (not date_to or (a.date and a.date <= date_to))]
+        exclusion_types = _student_exclusion_types(student, date_from, date_to)
+        if not exclusion_types or (exclusion_type and exclusion_type not in exclusion_types):
+            continue
         rows.append({
             "student": student,
             "absence_hours": _absence_hours_from_records(absences),
-            "sanction_type": " / ".join(_student_exclusion_types(student, date_from, date_to)),
+            "sanction_type": " / ".join(exclusion_types),
         })
     return rows
 
@@ -1795,9 +1803,20 @@ def surveillant_sanctions():
     search = request.args.get("q", "").strip()
     date_from = parse_date(request.args.get("date_from", ""))
     date_to = parse_date(request.args.get("date_to", ""))
-    rows = _sanction_rows(user, search, date_from, date_to)
+    scoped_ids = user_scoped_class_ids(user) or []
+    available_classes = (SchoolClass.query.filter(SchoolClass.id.in_(scoped_ids))
+                         .order_by(db.func.lower(SchoolClass.name)).all())
+    class_id = request.args.get("class_id", type=int)
+    if class_id not in {item.id for item in available_classes}:
+        class_id = None
+    exclusion_type = request.args.get("exclusion_type", "").strip()
+    if exclusion_type not in EXCLUSION_TYPE_OPTIONS:
+        exclusion_type = None
+    rows = _sanction_rows(user, search, date_from, date_to, class_id=class_id, exclusion_type=exclusion_type)
     return render_template("surveillant_sanctions.html", rows=rows, search=search,
-                            date_from=request.args.get("date_from", ""), date_to=request.args.get("date_to", ""))
+                            date_from=request.args.get("date_from", ""), date_to=request.args.get("date_to", ""),
+                            available_classes=available_classes, selected_class_id=class_id,
+                            exclusion_type_options=EXCLUSION_TYPE_OPTIONS, selected_exclusion_type=exclusion_type)
 
 
 @app.route("/surveillant/sanctions/export.xlsx")
@@ -1810,7 +1829,15 @@ def surveillant_sanctions_export():
     search = request.args.get("q", "").strip()
     date_from = parse_date(request.args.get("date_from", ""))
     date_to = parse_date(request.args.get("date_to", ""))
-    rows = _sanction_rows(user, search, date_from, date_to)
+    scoped_ids = user_scoped_class_ids(user) or []
+    available_class_ids = {item.id for item in SchoolClass.query.filter(SchoolClass.id.in_(scoped_ids)).all()}
+    class_id = request.args.get("class_id", type=int)
+    if class_id not in available_class_ids:
+        class_id = None
+    exclusion_type = request.args.get("exclusion_type", "").strip()
+    if exclusion_type not in EXCLUSION_TYPE_OPTIONS:
+        exclusion_type = None
+    rows = _sanction_rows(user, search, date_from, date_to, class_id=class_id, exclusion_type=exclusion_type)
     wb_io = sanctions_workbook(rows)
     return send_file(wb_io, mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                       as_attachment=True, download_name="LTT_eleves_sanctionnes.xlsx")

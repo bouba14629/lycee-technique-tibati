@@ -1,5 +1,7 @@
 from pathlib import Path
+from types import SimpleNamespace
 
+import censeur_routes
 from censeur_routes import _normalize_exclusion_type
 
 ROOT = Path(__file__).resolve().parent
@@ -28,16 +30,58 @@ def test_sanctioned_students_views_use_bulletin_exclusion_type():
     assert "_student_exclusion_types" in route
     assert "Type de sanction" in template
     assert "<th>Matricule</th>" in template
+    assert 'name="class_id"' in template
+    assert "selected_class_id" in template
+    assert "class_id=selected_class_id" in template
+    assert 'name="exclusion_type"' in template
+    for label in (
+        "Exclusion définitive", "Exclusion de 03 jours", "Exclusion de 04 jours",
+        "Exclusion de 05 jours", "Exclusion de 08 jours", "Exclusion de 10 jours",
+    ):
+        assert label in route
+    assert "exclusion_type_options" in template
+    assert "selected_exclusion_type" in template
+    assert "exclusion_type=selected_exclusion_type" in template
+    assert "exclusion_type=exclusion_type" in route
+    assert "exclusion_type=None" in route
+    assert "exclusion_type and exclusion_type not in exclusion_types" in route
     assert "Nb sanctions" not in template
     assert "last_sanction" not in template
     assert "Type de sanction" in excel
     assert "Nb sanctions" not in excel
     assert "Dernière sanction" not in excel
+    assert "class_id=None" in route
+    assert "available_classes" in route
     surveillant_block = base.split("current_user.role == 'surveillant_general'", 1)[1].split("{% endif %}", 1)[0]
     assert "Élèves (sanctions/récompenses)" not in surveillant_block
+
+
+def test_type_filter_keeps_students_with_the_selected_exclusion():
+    student_with_two_types = SimpleNamespace(
+        attendances=[],
+        sanctions=[SimpleNamespace(date=None, type="Exclusion définitive", description="Exclusion de 03 jours")],
+    )
+    student_with_other_type = SimpleNamespace(
+        attendances=[],
+        sanctions=[SimpleNamespace(date=None, type="Exclusion de 10 jours", description="")],
+    )
+    original_query = censeur_routes._sanctioned_students_query
+    censeur_routes._sanctioned_students_query = lambda *args, **kwargs: [
+        student_with_two_types, student_with_other_type
+    ]
+    try:
+        rows = censeur_routes._sanction_rows(None, "", None, None, exclusion_type="Exclusion de 03 jours")
+    finally:
+        censeur_routes._sanctioned_students_query = original_query
+    assert rows == [{
+        "student": student_with_two_types,
+        "absence_hours": 0.0,
+        "sanction_type": "Exclusion définitive / Exclusion de 03 jours",
+    }]
 
 
 if __name__ == "__main__":
     test_exclusion_types()
     test_sanctioned_students_views_use_bulletin_exclusion_type()
+    test_type_filter_keeps_students_with_the_selected_exclusion()
     print("SURVEILLANT_SANCTIONS_EXCLUSION_FEATURE_TEST_OK")
