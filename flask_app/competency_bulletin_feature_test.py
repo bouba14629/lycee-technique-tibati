@@ -16,6 +16,9 @@ assert 'BULLETIN DE COMPÉTENCES' in template
 assert 'MODULES DES COMPÉTENCES PARTICULIÈRES' in routes
 assert 'MODULES DES COMPÉTENCES GÉNÉRALES' in routes
 assert 'MODULES DES ENSEIGNEMENTS GÉNÉRAUX' in routes
+assert 'MODULES DES ENSEIGNEMENTS COMPLÉMENTAIRES' in routes
+assert 'Enseignements Divers' in routes
+assert '<colgroup>' in template and 'class="name-value"' in template
 assert 'section_name' in template
 assert 'term_number' in template and 'term_number' in routes
 assert 'Moyenne Générale des notes pondérées' in template

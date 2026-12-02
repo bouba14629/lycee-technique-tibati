@@ -17,7 +17,7 @@
   .meta col.class { width: 24%; }
   .meta col.matricule { width: 24%; }
   .meta col.effectif { width: 14%; }
-  .meta td { border: 0; padding: 1.2pt 3pt; vertical-align: top; overflow-wrap: anywhere; }
+  .meta td { border: 0; padding: 1.2pt 3pt; vertical-align: top; overflow-wrap: break-word; word-break: normal; }
   .meta .name-value { white-space: normal; }
   .line { display: inline-block; border-bottom: .65pt solid #000; min-width: 45pt; height: 9pt; }
   .section-title { font-size: 8.2pt; font-weight: bold; margin: 3pt 0 2pt; }
@@ -62,7 +62,7 @@
   <div class="title">BULLETIN DE COMPÉTENCES : Trimestre n° {{ item.data.term_number }}</div>
   <table class="meta">
     <colgroup><col class="name"><col class="class"><col class="matricule"><col class="effectif"></colgroup>
-    <tr><td colspan="2">Année Scolaire : {{ item.data.school_year }}</td><td colspan="2">Série/Spécialité : {{ item.student.school_class.department.name if item.student.school_class and item.student.school_class.department else '—' }}</td></tr>
+    <tr><td>Année Scolaire : {{ item.data.school_year }}</td><td colspan="3">Série/Spécialité : {{ item.student.school_class.department.name if item.student.school_class and item.student.school_class.department else '—' }}</td></tr>
     <tr><td class="name-value">Nom de l'Élève : {{ item.student.full_name }}</td><td>Classe : {{ item.student.school_class.name if item.student.school_class else '—' }}</td><td>Matricule : {{ item.student.matricule }}</td><td>Effectif : {{ item.student.school_class.students|length if item.student.school_class else '—' }}</td></tr>
     <tr><td>Né(e) le : {{ item.student.dob.strftime('%d/%m/%Y') if item.student.dob else '—' }}</td><td>à {{ item.student.birth_place or '—' }}</td><td>Sexe : {{ item.student.sex or '—' }}</td><td>Statut : {{ 'Redoublant' if item.student.is_repeater else 'Régulier' }}</td></tr>
   </table>
