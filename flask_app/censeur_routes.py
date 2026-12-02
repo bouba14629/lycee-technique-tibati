@@ -1688,7 +1688,7 @@ def censeur_bulletins_class_pdf(class_id):
 def _sanctioned_students_query(user, search, date_from, date_to):
     """Retourne les élèves dont les bulletins contiennent une exclusion."""
     scoped_class_ids = user_scoped_class_ids(user) if user.role == "surveillant_general" else None
-    q = Student.query
+    q = Student.query.options(selectinload(Student.sanctions), selectinload(Student.attendances))
     if scoped_class_ids is not None:
         q = q.filter(Student.class_id.in_(scoped_class_ids))
     if search:
@@ -1718,15 +1718,30 @@ def _normalize_exclusion_type(value):
 
 
 def _student_exclusion_types(student, date_from=None, date_to=None):
-    """Retourne les exclusions issues des bulletins et des motifs de sanctions."""
+    """Retourne les exclusions disciplinaires du bulletin sans recalculer ses notes."""
     values = []
-    cache = {}
-    for term in TERMS:
-        data = bulletin_data(student, term, _cache=cache) or {}
-        values.append(data.get("conduct_exclusion_label"))
-        values.extend(data.get("exclusions") or [])
-    annual = annual_bulletin_data(student, _cache=cache) or {}
-    values.append(annual.get("conduct_exclusion_label"))
+    absence_hours = 0.0
+    for absence in student.attendances:
+        if absence.type != "Absence":
+            continue
+        if date_from and (not absence.date or absence.date < date_from):
+            continue
+        if date_to and (not absence.date or absence.date > date_to):
+            continue
+        try:
+            h1, m1 = map(int, (absence.start_time or "").split(":"))
+            h2, m2 = map(int, (absence.end_time or "").split(":"))
+            absence_hours += max(0, (h2 * 60 + m2 - h1 * 60 - m1) / 60)
+        except (AttributeError, TypeError, ValueError):
+            continue
+    if 16 <= absence_hours <= 20:
+        values.append("03 jours")
+    elif 21 <= absence_hours <= 25:
+        values.append("05 jours")
+    elif 26 <= absence_hours <= 30:
+        values.append("08 jours")
+    elif absence_hours > 30:
+        values.append("Définitive")
     for sanction in student.sanctions:
         if date_from and (not sanction.date or sanction.date < date_from):
             continue
@@ -1743,17 +1758,27 @@ def _student_exclusion_types(student, date_from=None, date_to=None):
 
 
 def _sanction_rows(user, search, date_from, date_to):
-    return [{
-        "student": student,
-        "nb_sanctions": Sanction.query.filter_by(student_id=student.id).count(),
-        "absence_hours": _absence_hours(student.id),
-        "sanction_type": " / ".join(_student_exclusion_types(student, date_from, date_to)),
-    } for student in _sanctioned_students_query(user, search, date_from, date_to)]
+    rows = []
+    for student in _sanctioned_students_query(user, search, date_from, date_to):
+        absences = [a for a in student.attendances if a.type == "Absence"
+                    and (not date_from or (a.date and a.date >= date_from))
+                    and (not date_to or (a.date and a.date <= date_to))]
+        rows.append({
+            "student": student,
+            "nb_sanctions": len(student.sanctions),
+            "absence_hours": _absence_hours_from_records(absences),
+            "sanction_type": " / ".join(_student_exclusion_types(student, date_from, date_to)),
+        })
+    return rows
 
 
 def _absence_hours(student_id):
+    return _absence_hours_from_records(Attendance.query.filter_by(student_id=student_id, type="Absence").all())
+
+
+def _absence_hours_from_records(records):
     total = 0.0
-    for a in Attendance.query.filter_by(student_id=student_id, type="Absence").all():
+    for a in records:
         try:
             h1, m1 = map(int, a.start_time.split(":"))
             h2, m2 = map(int, a.end_time.split(":"))
