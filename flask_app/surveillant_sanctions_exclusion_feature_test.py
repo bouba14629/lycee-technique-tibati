@@ -54,6 +54,12 @@ def test_sanctioned_students_views_use_bulletin_exclusion_type():
     assert "available_classes" in route
     assert "available_classes = SchoolClass.query.order_by" in route
     assert "available_class_ids = {item.id for item in SchoolClass.query.with_entities(SchoolClass.id).all()}" in route
+    assert "class_counts" in route
+    assert "total_class_count=len(all_rows)" in route
+    assert "selected_class_id is none" in template
+    assert "class_counts.get(item.id, 0)" in template
+    assert "total_class_count" in template
+    assert 'href="{{ url_for(\'surveillant_sanctions\') }}"' in template
     surveillant_block = base.split("current_user.role == 'surveillant_general'", 1)[1].split("{% endif %}", 1)[0]
     assert "Élèves (sanctions/récompenses)" not in surveillant_block
 

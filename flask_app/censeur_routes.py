@@ -1687,7 +1687,8 @@ def censeur_bulletins_class_pdf(class_id):
 
 def _sanctioned_students_query(user, search, date_from, date_to, class_id=None):
     """Retourne les élèves du périmètre avec sanctions et absences préchargées."""
-    q = Student.query.options(selectinload(Student.sanctions), selectinload(Student.attendances))
+    q = Student.query.options(selectinload(Student.sanctions), selectinload(Student.attendances),
+                              selectinload(Student.school_class))
     if class_id:
         q = q.filter(Student.class_id == class_id)
     if search:
@@ -1807,11 +1808,19 @@ def surveillant_sanctions():
     exclusion_type = request.args.get("exclusion_type", "").strip()
     if exclusion_type not in EXCLUSION_TYPE_OPTIONS:
         exclusion_type = None
-    rows = _sanction_rows(user, search, date_from, date_to, class_id=class_id, exclusion_type=exclusion_type)
+    all_rows = _sanction_rows(user, search, date_from, date_to, exclusion_type=exclusion_type)
+    class_counts = {}
+    for row in all_rows:
+        student_class = row["student"].school_class
+        if student_class:
+            class_counts[student_class.id] = class_counts.get(student_class.id, 0) + 1
+    rows = ([row for row in all_rows if row["student"].class_id == class_id]
+            if class_id is not None else all_rows)
     return render_template("surveillant_sanctions.html", rows=rows, search=search,
                             date_from=request.args.get("date_from", ""), date_to=request.args.get("date_to", ""),
                             available_classes=available_classes, selected_class_id=class_id,
-                            exclusion_type_options=EXCLUSION_TYPE_OPTIONS, selected_exclusion_type=exclusion_type)
+                            exclusion_type_options=EXCLUSION_TYPE_OPTIONS, selected_exclusion_type=exclusion_type,
+                            class_counts=class_counts, total_class_count=len(all_rows))
 
 
 @app.route("/surveillant/sanctions/export.xlsx")

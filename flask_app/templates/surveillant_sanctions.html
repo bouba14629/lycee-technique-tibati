@@ -9,8 +9,8 @@
       <input type="text" name="q" class="form-control" style="max-width:220px;" placeholder="Nom, matricule" value="{{ search }}"></div>
     <div><label class="d-block" style="font-size:11px; color:var(--muted);">Classe</label>
       <select name="class_id" class="form-select" style="min-width:220px;" aria-label="Filtrer par classe">
-        <option value="">Toutes les classes</option>
-        {% for item in available_classes %}<option value="{{ item.id }}" {{ 'selected' if selected_class_id == item.id }}>{{ item.name }}</option>{% endfor %}
+        <option value="" {{ 'selected' if selected_class_id is none }}>Toutes les classes ({{ total_class_count }})</option>
+        {% for item in available_classes %}<option value="{{ item.id }}" {{ 'selected' if selected_class_id == item.id }}>{{ item.name }} ({{ class_counts.get(item.id, 0) }})</option>{% endfor %}
       </select>
     </div>
     <div><label class="d-block" style="font-size:11px; color:var(--muted);">Type d’exclusion</label>
@@ -24,6 +24,7 @@
     <div><label class="d-block" style="font-size:11px; color:var(--muted);">Au</label>
       <input type="date" name="date_to" class="form-control" value="{{ date_to }}"></div>
     <button class="btn-ltt-outline"><i class="bi bi-search"></i> Filtrer</button>
+    <a href="{{ url_for('surveillant_sanctions') }}" class="btn-ltt-outline">Réinitialiser</a>
     <a href="{{ url_for('surveillant_sanctions_export', q=search, class_id=selected_class_id, exclusion_type=selected_exclusion_type, date_from=date_from, date_to=date_to) }}" class="btn-ltt-gold ms-auto"><i class="bi bi-file-earmark-excel-fill"></i> Exporter Excel</a>
   </form>
   <table class="table-ltt">
