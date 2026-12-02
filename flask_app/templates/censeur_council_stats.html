@@ -6,7 +6,10 @@
   .council-stats-scroll .council-stats-table thead th { position:sticky; z-index:3; background:#0B2545; color:#fff; }
   .council-stats-scroll .council-stats-table thead tr:first-child th { top:0; }
   .council-stats-scroll .council-stats-table thead tr:nth-child(2) th { top:34px; }
-  @media print { .council-stats-scroll { max-height:none; overflow:visible; border:0; } .council-stats-scroll .council-stats-table thead th { position:static; } }
+  .council-stats-scroll .council-stats-table thead tr:first-child th:first-child,
+  .council-stats-scroll .council-stats-table tbody td:first-child { left:0; min-width:110px; width:110px; }
+  .council-stats-scroll .council-stats-table tbody td:first-child { position:sticky; z-index:2; background:#fff; }
+  @media print { .council-stats-scroll { max-height:none; overflow:visible; border:0; } .council-stats-scroll .council-stats-table thead th, .council-stats-scroll .council-stats-table tbody td:first-child { position:static; } }
 </style>
 {% endblock %}
 {% block title %}Fiche statistique du conseil de classe{% endblock %}

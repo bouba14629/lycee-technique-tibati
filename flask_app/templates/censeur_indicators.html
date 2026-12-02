@@ -5,7 +5,15 @@
   .pedagogical-indicators-scroll .table-ltt { min-width:1500px; margin-bottom:0; }
   .pedagogical-indicators-scroll .table-ltt thead th { position:sticky; z-index:3; top:0; background:#0B2545; color:#fff; }
   .pedagogical-indicators-scroll .table-ltt thead tr:nth-child(2) th { top:34px; }
-  @media print { .pedagogical-indicators-scroll { max-height:none; overflow:visible; border:0; } .pedagogical-indicators-scroll .table-ltt thead th { position:static; } }
+  .pedagogical-indicators-scroll .table-ltt thead tr:first-child th:nth-child(1),
+  .pedagogical-indicators-scroll .table-ltt tbody td:nth-child(1) { left:0; min-width:150px; width:150px; }
+  .pedagogical-indicators-scroll .table-ltt thead tr:first-child th:nth-child(2),
+  .pedagogical-indicators-scroll .table-ltt tbody td:nth-child(2) { left:150px; min-width:130px; width:130px; }
+  .pedagogical-indicators-scroll .table-ltt thead tr:first-child th:nth-child(3),
+  .pedagogical-indicators-scroll .table-ltt tbody td:nth-child(3) { left:280px; min-width:170px; width:170px; }
+  .pedagogical-indicators-scroll .table-ltt tbody td:nth-child(-n+3) { position:sticky; z-index:2; background:#fff; }
+  .pedagogical-indicators-scroll .table-ltt thead tr:first-child th:nth-child(-n+3) { z-index:5; }
+  @media print { .pedagogical-indicators-scroll { max-height:none; overflow:visible; border:0; } .pedagogical-indicators-scroll .table-ltt thead th, .pedagogical-indicators-scroll .table-ltt tbody td:nth-child(-n+3) { position:static; } }
 </style>
 {% endblock %}
 {% block title %}Synthèse des indicateurs pédagogiques{% endblock %}
