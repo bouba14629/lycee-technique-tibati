@@ -1,4 +1,14 @@
 {% extends "base.html" %}
+{% block extra_css %}
+<style>
+  .council-stats-scroll { max-height:68vh; overflow:auto; border:1px solid rgba(11,37,69,.12); border-radius:10px; }
+  .council-stats-scroll .council-stats-table { min-width:1500px; margin-bottom:0; }
+  .council-stats-scroll .council-stats-table thead th { position:sticky; z-index:3; background:#0B2545; color:#fff; }
+  .council-stats-scroll .council-stats-table thead tr:first-child th { top:0; }
+  .council-stats-scroll .council-stats-table thead tr:nth-child(2) th { top:34px; }
+  @media print { .council-stats-scroll { max-height:none; overflow:visible; border:0; } .council-stats-scroll .council-stats-table thead th { position:static; } }
+</style>
+{% endblock %}
 {% block title %}Fiche statistique du conseil de classe{% endblock %}
 {% block page_title %}Fiche statistique — Résultats pédagogiques{% endblock %}
 {% block page_subtitle %}Calculée automatiquement à partir des notes saisies — {{ term }}{{ ' · Séquence ' ~ sequence if sequence else '' }} · {{ current_user.scope_label if current_user.role != 'directeur' else 'Établissement' }}{% endblock %}
@@ -66,7 +76,7 @@ filterCouncilSubjects();
 {% endmacro %}
 
 <div class="card-ltt">
-  <div style="overflow-x:auto;">
+  <div class="council-stats-scroll">
   <table class="table-ltt council-stats-table" style="font-size:10.5px; white-space:nowrap;">
     <thead>
       <tr>
