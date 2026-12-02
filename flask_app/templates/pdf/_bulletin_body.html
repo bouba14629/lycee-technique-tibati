@@ -54,7 +54,7 @@
       <strong>Classe :</strong> {{ student.school_class.name if student.school_class }}<br>
       <strong>Effectif :</strong> {{ student.school_class.students|length if student.school_class }}<br>
       <span style="white-space:nowrap;"><strong>Professeur Principal :</strong> {{ principal_name }}</span><br>
-      <strong>Frais de Scolarité :</strong> {{ 'Oui' if student.school_fees_paid else 'Non' }}
+      <strong>Frais de Scolarité :</strong> {{ 'Payé' if student.school_fees_paid else 'Non Payé' }}
     </td>
     <td width="{{ 16 if principal_long else 20 }}%" style="width:{{ 16 if principal_long else 20 }}%; padding:0 0 0 5pt; text-align:center; vertical-align:top;">
       <p class="student-photo-placement" align="center" style="margin:0; text-align:center; line-height:1;">{% if student_photo_path and (photo_available is not defined or photo_available) %}<img src="{{ student_photo_path }}" style="width:60pt; height:73pt; border:1pt solid #000;" width="60" height="73" alt="Photo de {{ student.full_name }}"/>{% endif %}</p>
@@ -91,7 +91,7 @@
 <table class="profile-table profile-block">
   <tr><th colspan="2">TRAVAIL DE L’ÉLÈVE</th><th colspan="2">PROFIL DE LA CLASSE</th></tr>
         <tr><td width="32%">Total des points</td><td width="18%"><strong>{{ data.overall_points }}</strong></td><td width="32%">Moyenne Générale de la classe</td><td width="18%" class="{% if data.class_avg is not none and data.class_avg < 10 %}low-score{% endif %}"><strong>{{ data.class_avg if data.class_avg is not none else '—' }}</strong></td></tr>
-        <tr><td width="32%">Coefficient</td><td width="18%" class="number-cell"><strong>{{ data.overall_coef }}</strong></td><td width="32%">Moyenne du premier</td><td width="18%" class="{% if data.highest_avg is not none and data.highest_avg < 10 %}low-score{% endif %}"><strong>{{ data.highest_avg if data.highest_avg is not none else '—' }}</strong></td></tr>
+        <tr><td width="32%">Coefficient</td><td width="18%"><strong>{{ data.overall_coef }}</strong></td><td width="32%">Moyenne du premier</td><td width="18%" class="{% if data.highest_avg is not none and data.highest_avg < 10 %}low-score{% endif %}"><strong>{{ data.highest_avg if data.highest_avg is not none else '—' }}</strong></td></tr>
         <tr><td width="32%">Moyenne trimestrielle</td><td width="18%" class="term-average {% if data.overall_avg is not none and data.overall_avg < 10 %}low-score{% endif %}"><strong><span class="circled-avg">{{ data.overall_avg if data.overall_avg is not none else '—' }}</span></strong></td><td width="32%">Moyenne du dernier</td><td width="18%" class="{% if data.lowest_avg is not none and data.lowest_avg < 10 %}low-score{% endif %}"><strong>{{ data.lowest_avg if data.lowest_avg is not none else '—' }}</strong></td></tr>
         <tr><td width="32%">Rang</td><td width="18%"><strong>{% if data.overall_avg is not none and data.overall_avg < 3 %}NC{% else %}{{ data.rank_label if data.rank_label else '—' }}/{{ data.class_size }}{% endif %}</strong></td><td width="32%">Moyennes ≥ 10</td><td width="18%"><strong>{{ data.nb_above_10 }}/{{ data.class_size }}</strong></td></tr>
         <tr><td width="32%">Évaluation {{ data.term_seq_a }}</td><td width="18%" class="{% if data.overall_eval_a_avg is not none and data.overall_eval_a_avg < 10 %}low-score{% endif %}"><strong>{{ data.overall_eval_a_avg if data.overall_eval_a_avg is not none else '—' }}</strong></td><td width="32%">Taux réussite</td><td width="18%"><strong>{{ data.success_rate if data.success_rate is not none else '—' }}%</strong></td></tr>
