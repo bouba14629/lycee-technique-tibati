@@ -35,6 +35,7 @@
     {% if class_id and current_user.role == 'censeur' %}
     <div class="d-flex gap-2 flex-wrap align-items-center ms-auto">
       <a href="{{ url_for('censeur_bulletins_class_pdf', class_id=class_id, term=term) }}" class="btn-ltt-gold bulk-print-action" aria-label="Télécharger tous les bulletins de la classe"><i class="bi bi-download"></i> {{ 'Télécharger tous les annuels' if term == 'Annuel' else 'Télécharger tous — ' ~ term }}</a>
+      {% if term != 'Annuel' %}<a href="{{ url_for('censeur_bulletins_competences_pdf', class_id=class_id, term=term) }}" class="btn-ltt-outline bulk-print-action" aria-label="Télécharger le nouveau bulletin de compétences"><i class="bi bi-file-earmark-medical"></i> Nouveau modèle compétences</a>{% endif %}
     </div>
     {% endif %}
   </div>

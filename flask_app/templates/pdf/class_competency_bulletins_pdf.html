@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<style>
+  @page { size: A4; margin: 0.55cm 0.7cm; }
+  * { box-sizing: border-box; }
+  body { font-family: Helvetica, Arial, sans-serif; color: #000; font-size: 8pt; margin: 0; }
+  .page { page-break-inside: avoid; min-height: 27.8cm; position: relative; }
+  .header { width: 100%; border-collapse: collapse; margin-bottom: 2pt; }
+  .header td { width: 33.333%; border: 0; text-align: center; vertical-align: top; font-size: 6.1pt; line-height: 1.18; font-weight: bold; }
+  .header .logo { vertical-align: middle; }
+  .header img { width: 58pt; height: 58pt; }
+  .title { border-bottom: 1.2pt solid #000; padding: 3pt 0 4pt; margin-bottom: 4pt; text-align: center; font-size: 13pt; font-weight: bold; }
+  .meta { width: 100%; border-collapse: collapse; font-weight: bold; line-height: 1.25; margin-bottom: 4pt; }
+  .meta td { border: 0; padding: 1pt 3pt; }
+  .line { display: inline-block; border-bottom: .65pt solid #000; min-width: 45pt; height: 9pt; }
+  .section-title { font-size: 8.2pt; font-weight: bold; margin: 3pt 0 2pt; }
+  table.competencies { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 6.35pt; }
+  .competencies th, .competencies td { border: .55pt solid #000; padding: 1.2pt 1pt; vertical-align: middle; }
+  .competencies th { background: #d9d9d9; text-align: center; font-size: 5.85pt; line-height: 1.05; height: 27pt; }
+  .competencies td { height: 14pt; }
+  .competencies .module { width: 20%; }
+  .competencies .uea { width: 10%; text-align: center; }
+  .competencies .integrale { width: 12%; text-align: center; }
+  .competencies .final { width: 10%; text-align: center; }
+  .competencies .credit { width: 9%; text-align: center; }
+  .competencies .mention { width: 10%; text-align: center; }
+  .competencies .sanction { width: 9%; text-align: center; }
+  .competencies .appreciation { width: 12%; }
+  .competencies .signature { width: 8%; font-size: 5.7pt; }
+  .group-row td { background: #d9d9d9; font-weight: bold; text-transform: uppercase; height: 14pt; }
+  .total-row td { background: #e9e9e9; font-weight: bold; height: 19pt; }
+  .center { text-align: center; }
+  .right { text-align: right; }
+  .red { color: #c62828; font-weight: bold; }
+  .green { color: #16704a; font-weight: bold; }
+  .summary, .decision, .legend { width: 100%; border-collapse: collapse; margin-top: 5pt; }
+  .summary td, .decision td, .legend td { border: .55pt solid #000; padding: 2.5pt 3pt; }
+  .summary-title, .decision-title { font-weight: bold; font-size: 8pt; }
+  .legend { background: #f1f1f1; font-size: 6.25pt; }
+  .decision td { vertical-align: top; line-height: 1.45; }
+  .observations { height: 29pt; border-bottom: .55pt solid #000; margin-top: 2pt; }
+  .visa { width: 100%; border-collapse: collapse; margin-top: 6pt; }
+  .visa td { width: 50%; border: 0; text-align: center; vertical-align: top; font-weight: bold; }
+  .visa em { display: block; font-weight: normal; font-size: 6.3pt; }
+</style>
+</head>
+<body>
+{% for item in students_data %}
+<div class="page" style="{{ 'page-break-after: always;' if not loop.last }}">
+  <table class="header"><tr>
+    <td>RÉPUBLIQUE DU CAMEROUN<br>Paix – Travail – Patrie<br>RÉGION DE L'ADAMAOUA<br>DDRES/DDES-DJEREM<br>LYCÉE TECHNIQUE DE TIBATI<br>Mle : 2CE1TEFD110320092</td>
+    <td class="logo"><img src="{{ logo_path }}" alt="Logo du Lycée Technique de Tibati"></td>
+    <td>REPUBLIC OF CAMEROON<br>Peace – Work – Fatherland<br>ADAMAWA REGION<br>RDSE/DDES-DJEREM<br>G.T.H.S OF TIBATI<br>Mle : 2CE1TEFD110320092</td>
+  </tr></table>
+  <div class="title">BULLETIN DE COMPÉTENCES : Trimestre n° {{ item.data.term_number }}</div>
+  <table class="meta">
+    <tr><td colspan="2">Année Scolaire : {{ item.data.school_year }}</td><td colspan="2">Série/Spécialité : {{ item.student.school_class.department.name if item.student.school_class and item.student.school_class.department else '—' }}</td></tr>
+    <tr><td>Nom de l'Élève : {{ item.student.full_name }}</td><td>Classe : {{ item.student.school_class.name if item.student.school_class else '—' }}</td><td>Matricule : {{ item.student.matricule }}</td><td>Effectif : {{ item.student.school_class.students|length if item.student.school_class else '—' }}</td></tr>
+    <tr><td>Né(e) le : {{ item.student.dob.strftime('%d/%m/%Y') if item.student.dob else '—' }}</td><td>à {{ item.student.birth_place or '—' }}</td><td>Sexe : {{ item.student.sex or '—' }}</td><td>Statut : {{ 'Redoublant' if item.student.is_repeater else 'Régulier' }}</td></tr>
+  </table>
+  <div class="section-title">I. ÉVALUATIONS ET MAÎTRISE DES COMPÉTENCES :</div>
+  <table class="competencies">
+    <tr><th class="module">MODULES</th><th class="uea">MOYENNE<br>UEA<br>(/60)</th><th class="integrale">MOYENNE DE<br>L'ÉPREUVE<br>INTÉGRALE<br>(/40)</th><th class="final">NOTE<br>FINALE<br>(/100)</th><th class="credit">CRÉDIT</th><th class="mention">MENTION</th><th class="sanction">SANCTION</th><th class="appreciation">APPRÉCIATION</th><th class="signature">SIGNATURE</th></tr>
+    {% for section_name, rows in item.data.sections %}
+    <tr class="group-row"><td colspan="9">{{ section_name }}</td></tr>
+      {% for row in rows %}<tr>
+        <td class="module">{{ row.module }}</td><td class="uea">{{ row.uea if row.uea is not none else '—' }}</td><td class="integrale">{{ row.integrale if row.integrale is not none else '—' }}</td><td class="final">{{ row.final if row.final is not none else '—' }}</td><td class="credit">{{ row.credit }}</td><td class="mention">{{ row.mention }}</td><td class="sanction">{{ row.sanction }}</td><td class="appreciation">{{ row.appreciation }}</td><td class="signature">{{ row.signature }}</td>
+      </tr>{% endfor %}
+    {% endfor %}
+    <tr class="total-row"><td colspan="3">Moyenne Générale des notes pondérées</td><td class="center">{{ item.data.overall_final if item.data.overall_final is not none else '—' }}/100</td><td colspan="5"></td></tr>
+    <tr class="total-row"><td colspan="3">Seuil de réussite</td><td class="center">50/100</td><td colspan="5"></td></tr>
+  </table>
+  <div class="section-title">II. SYNTHÈSE DES RÉSULTATS :</div>
+  <table class="summary"><tr><td>Moyenne de la classe : <strong>{{ item.data.class_final if item.data.class_final is not none else '—' }}/100</strong></td><td>Moyenne la plus forte : <strong>{{ item.data.highest_final if item.data.highest_final is not none else '—' }}/100</strong></td><td>Moyenne la plus faible : <strong>{{ item.data.lowest_final if item.data.lowest_final is not none else '—' }}/100</strong></td></tr><tr><td colspan="3">Position par rapport au groupe : [{{ 'X' if item.data.position == 'Tête de classe' else ' ' }}] Tête de classe &nbsp;&nbsp; [{{ 'X' if item.data.position == 'Milieu de classe' else ' ' }}] Milieu de classe &nbsp;&nbsp; [{{ 'X' if item.data.position == 'En difficulté' else ' ' }}] En difficulté</td></tr></table>
+  <table class="legend"><tr><td colspan="4"><strong>Légende APC :</strong> Mention A (Excellent) : [90 - 100] &nbsp;&nbsp; Mention C (Bien) : [80 - 84] &nbsp;&nbsp; Mention E (Passable) : [70 - 74]<br>Mention B (Très Bien) : [85 - 89] &nbsp;&nbsp; Mention D (Assez-bien) : [75 - 79]</td></tr></table>
+  <div class="section-title">III. DÉCISION DU CONSEIL DE CLASSE :</div>
+  <table class="decision"><tr><td>Validation des compétences professionnelles : [{{ 'X' if item.data.professional_validation else ' ' }}] OUI &nbsp;&nbsp; [{{ ' ' if item.data.professional_validation else 'X' }}] NON/PARTIEL</td></tr><tr><td>DÉCISION GLOBALE : [{{ 'X' if item.data.success else ' ' }}] <span class="green">Succès</span> &nbsp;&nbsp; [{{ 'X' if not item.data.success and not item.data.remediation else ' ' }}] <span class="red">Échec</span> &nbsp;&nbsp; [{{ 'X' if item.data.remediation else ' ' }}] <span class="red">Rémédiation</span></td></tr></table>
+  <div class="section-title">Observation générale du conseil de classe :</div><div class="observations"></div><div class="observations"></div>
+  <table class="visa"><tr><td>Visa du Parent<em>(Signature)</em></td><td>Le Chef d'Établissement<em>(Signature &amp; Cachet)</em></td></tr></table>
+</div>
+{% endfor %}
+</body>
+</html>

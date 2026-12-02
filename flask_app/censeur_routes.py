@@ -1181,6 +1181,74 @@ def _bulletins_url(class_id=None, term=None):
     return url_for("censeur_bulletins", **params)
 
 
+def _competency_bulletin_data(student, term, cache=None):
+    """Adapte les données trimestrielles existantes au nouveau modèle importé.
+
+    Cette préparation est distincte de ``bulletin_data`` et ne modifie ni les
+    notes enregistrées ni le rendu du bulletin trimestriel historique.
+    """
+    from utils import bulletin_data
+
+    data = bulletin_data(student, term=term, _cache=cache)
+    section_names = {
+        "Enseignements Professionnels Théoriques": "MODULES DES COMPÉTENCES PARTICULIÈRES",
+        "Enseignements Professionnels Pratiques": "MODULES DES COMPÉTENCES PARTICULIÈRES",
+        "Enseignements Divers": "MODULES DES COMPÉTENCES GÉNÉRALES",
+        "Enseignements Généraux": "MODULES DES ENSEIGNEMENTS GÉNÉRAUX",
+    }
+    sections = {}
+    section_order = (
+        "MODULES DES COMPÉTENCES PARTICULIÈRES",
+        "MODULES DES COMPÉTENCES GÉNÉRALES",
+        "MODULES DES ENSEIGNEMENTS GÉNÉRAUX",
+    )
+    for section_name in section_order:
+        sections[section_name] = []
+    for category in data.get("categories", []):
+        section_name = section_names.get(category.get("name"), "MODULES DES COMPÉTENCES GÉNÉRALES")
+        for row in category.get("rows", []):
+            def scaled(value, factor):
+                return round(value * factor, 1) if value is not None else None
+
+            final_score = scaled(row.get("notes_trim"), 5)
+            sections[section_name].append({
+                "module": row["course"].subject.name,
+                "uea": scaled(row.get("eval_a"), 3),
+                "integrale": scaled(row.get("eval_b"), 2),
+                "final": final_score,
+                "credit": "Validé" if final_score is not None and final_score >= 50 else "Non validé" if final_score is not None else "—",
+                "mention": row.get("appreciation") or "—",
+                "sanction": "Exclu" if data.get("conduct_exclusion_label") or data.get("exclusions") else "—",
+                "appreciation": row.get("appreciation") or "—",
+                "signature": row["course"].teacher.user.formal_name if row["course"].teacher and row["course"].teacher.user else "—",
+            })
+    overall_final = scaled(data.get("overall_avg"), 5)
+    class_final = scaled(data.get("class_avg"), 5)
+    highest_final = scaled(data.get("highest_avg"), 5)
+    lowest_final = scaled(data.get("lowest_avg"), 5)
+    rank = data.get("rank")
+    size = data.get("class_size") or 0
+    if rank and size:
+        position = "Tête de classe" if rank <= max(1, round(size / 3)) else "Milieu de classe" if rank <= max(1, round(size * 2 / 3)) else "En difficulté"
+    else:
+        position = "—"
+    return {
+        "sections": [(name, sections[name]) for name in section_order],
+        "overall_final": overall_final,
+        "class_final": class_final,
+        "highest_final": highest_final,
+        "lowest_final": lowest_final,
+        "position": position,
+        "success": overall_final is not None and overall_final >= 50,
+        "remediation": overall_final is not None and 40 <= overall_final < 50,
+        "professional_validation": any(sections[name] for name in (section_order[0],)),
+        "school_year": get_current_school_year(),
+        "term": term,
+        "term_number": 1 if term == TERMS[0] else 2,
+        "data": data,
+    }
+
+
 @app.route("/censeur/classes/<int:class_id>/professeur-principal", methods=["POST"])
 @roles_required("censeur")
 def censeur_class_homeroom(class_id):
@@ -1681,6 +1749,49 @@ def censeur_bulletins_class_pdf(class_id):
         flash("Le PDF n’a pas pu être généré. Veuillez réessayer ; aucun bulletin sans ses photos n’a été envoyé.", "warning")
         return redirect(_bulletins_url(class_id, term))
     filename = f"Bulletins_{cls.name}_{term}.pdf".replace(" ", "_")
+    inline_preview = request.args.get("preview") == "1"
+    return send_file(pdf, mimetype="application/pdf", as_attachment=not inline_preview, download_name=filename)
+
+
+@app.route("/censeur/bulletins/classe/<int:class_id>/competences.pdf")
+@roles_required("censeur", "directeur")
+def censeur_bulletins_competences_pdf(class_id):
+    """Imprime le nouveau modèle importé sans remplacer le bulletin historique."""
+    from flask import send_file
+    from pdf_utils import render_grouped_bulletins_pdf, get_student_photo_source, bulletin_logo_pdf_path
+    from utils import TERMS as T, prefill_course_average_cache
+
+    user = User.query.get(session["user_id"])
+    scoped_class_ids = user_scoped_class_ids(user) if user.role in ("censeur", "chef_orientation") else None
+    if scoped_class_ids is not None and class_id not in scoped_class_ids:
+        abort(403)
+    cls = SchoolClass.query.get_or_404(class_id)
+    term = request.args.get("term", T[0])
+    if term not in T[:2]:
+        term = T[0]
+    students = sorted(cls.students, key=lambda s: ((s.first_name or "").strip().casefold(), (s.last_name or "").strip().casefold()))
+    cache = {}
+    scheduled_courses = scheduled_courses_for_class(class_id)
+    prefill_course_average_cache(cache, [student.id for student in students], [course.id for course in scheduled_courses], term)
+    students_data = []
+    for student in students:
+        photo_path = get_student_photo_source(student)
+        students_data.append({
+            "student": student,
+            "data": _competency_bulletin_data(student, term, cache=cache),
+            "photo_path": photo_path,
+            "photo_available": bool(photo_path),
+        })
+    pdf = render_grouped_bulletins_pdf(
+        "pdf/class_competency_bulletins_pdf.html",
+        students_data=students_data,
+        logo_path=bulletin_logo_pdf_path(),
+        school_year=get_current_school_year(),
+    )
+    if not pdf:
+        flash("Le nouveau bulletin de compétences n’a pas pu être généré. Veuillez réessayer.", "warning")
+        return redirect(_bulletins_url(class_id, term))
+    filename = f"Bulletins_competences_{cls.name}_{term}.pdf".replace(" ", "_")
     inline_preview = request.args.get("preview") == "1"
     return send_file(pdf, mimetype="application/pdf", as_attachment=not inline_preview, download_name=filename)
 

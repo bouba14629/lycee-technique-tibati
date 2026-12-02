@@ -1,0 +1,25 @@
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+routes = (ROOT / "censeur_routes.py").read_text(encoding="utf-8")
+listing = (ROOT / "templates" / "censeur_bulletins.html").read_text(encoding="utf-8")
+template = (ROOT / "templates" / "pdf" / "class_competency_bulletins_pdf.html").read_text(encoding="utf-8")
+
+# L’ancien endpoint et l’ancien template doivent rester présents.
+assert 'def censeur_bulletins_class_pdf(class_id):' in routes
+assert '"pdf/class_bulletins_pdf.html"' in routes
+# Le nouveau modèle possède sa route et son template indépendants.
+assert 'def censeur_bulletins_competences_pdf(class_id):' in routes
+assert '"pdf/class_competency_bulletins_pdf.html"' in routes
+assert 'censeur_bulletins_competences_pdf' in listing
+assert 'BULLETIN DE COMPÉTENCES' in template
+assert 'MODULES DES COMPÉTENCES PARTICULIÈRES' in routes
+assert 'MODULES DES COMPÉTENCES GÉNÉRALES' in routes
+assert 'MODULES DES ENSEIGNEMENTS GÉNÉRAUX' in routes
+assert 'section_name' in template
+assert 'term_number' in template and 'term_number' in routes
+assert 'Moyenne Générale des notes pondérées' in template
+assert 'DÉCISION DU CONSEIL DE CLASSE' in template
+assert 'Signature &amp; Cachet' in template
+
+print("COMPETENCY_BULLETIN_FEATURE_TEST_OK")
