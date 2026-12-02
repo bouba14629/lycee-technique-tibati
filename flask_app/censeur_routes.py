@@ -1191,16 +1191,17 @@ def _competency_bulletin_data(student, term, cache=None):
 
     data = bulletin_data(student, term=term, _cache=cache)
     section_names = {
-        "Enseignements Professionnels Théoriques": "MODULES DES COMPÉTENCES PARTICULIÈRES",
         "Enseignements Professionnels Pratiques": "MODULES DES COMPÉTENCES PARTICULIÈRES",
-        "Enseignements Divers": "MODULES DES COMPÉTENCES GÉNÉRALES",
+        "Enseignements Professionnels Théoriques": "MODULES DES COMPÉTENCES GÉNÉRALES",
         "Enseignements Généraux": "MODULES DES ENSEIGNEMENTS GÉNÉRAUX",
+        "Enseignements Divers": "MODULES DES ENSEIGNEMENTS COMPLÉMENTAIRES",
     }
     sections = {}
     section_order = (
         "MODULES DES COMPÉTENCES PARTICULIÈRES",
         "MODULES DES COMPÉTENCES GÉNÉRALES",
         "MODULES DES ENSEIGNEMENTS GÉNÉRAUX",
+        "MODULES DES ENSEIGNEMENTS COMPLÉMENTAIRES",
     )
     for section_name in section_order:
         sections[section_name] = []
