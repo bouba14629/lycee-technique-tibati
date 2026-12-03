@@ -23,7 +23,7 @@
   .meta-table td.info { width: 48%; }
   .meta-table td.details { width: 32%; padding-left: 0; }
   .meta-table td.photo-cell { width: 20%; padding: 0 0 0 5pt; text-align: center; vertical-align: top; }
-  .student-photo { width: 60pt; height: 73pt; border: 1pt solid #000; }
+  .student-photo { display: block; box-sizing: content-box; width: 60pt; height: 73pt; border: 1pt solid #000; }
   .line { display: inline-block; border-bottom: .65pt solid #000; min-width: 45pt; height: 9pt; }
   .section-title { font-size: 8.2pt; font-weight: bold; margin: 3pt 0 2pt; }
   table.competencies { width: 100%; border-collapse: collapse; table-layout: auto; font-family: 'Inter', Helvetica, Arial, sans-serif; font-size: 6.55pt; }
@@ -71,7 +71,7 @@
   </table>
   <div class="section-title">I. ÉVALUATIONS ET MAÎTRISE DES COMPÉTENCES :</div>
   <table class="competencies">
-    <tr><th class="module">MODULES</th><th class="uea">MOYENNE<br>UEA<br>(/60)</th><th class="integrale">MOYENNE DE<br>L'ÉPREUVE<br>INTÉGRALE<br>(/40)</th><th class="final">NOTE<br>FINALE<br>(/100)</th><th class="credit">CRÉDIT</th><th class="mention">MENTION</th><th class="sanction">SANCTION</th><th class="appreciation">APPRÉCIATION</th><th class="signature">SIGNATURE</th></tr>
+    <tr><th class="module">MODULES</th><th class="uea">MOYENNE<br>UEA<br>(/60)</th><th class="integrale">MOYENNE DE<br>L'ÉPREUVE<br>INTÉGRATION<br>(/40)</th><th class="final">NOTE<br>FINALE<br>(/100)</th><th class="credit">CRÉDIT</th><th class="mention">MENTION</th><th class="sanction">SANCTION</th><th class="appreciation">APPRÉCIATION</th><th class="signature">SIGNATURE</th></tr>
     {% for section_name, rows in item.data.sections %}
     <tr class="group-row"><td colspan="9">{{ section_name }}</td></tr>
       {% for row in rows %}<tr>
