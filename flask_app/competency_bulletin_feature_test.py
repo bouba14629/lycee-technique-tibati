@@ -31,6 +31,8 @@ assert 'section_name' in template
 assert 'term_number' in template and 'term_number' in routes
 assert 'Moyenne Générale des notes pondérées' in template
 assert 'DÉCISION DU CONSEIL DE CLASSE' in template
-assert 'Signature &amp; Cachet' in template
+assert '(Signature)' not in template
+assert 'Signature &amp; Cachet' not in template
+assert 'font-weight: bold' in template and 'font-style: italic' in template
 
 print("COMPETENCY_BULLETIN_FEATURE_TEST_OK")
