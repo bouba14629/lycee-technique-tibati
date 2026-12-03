@@ -22,9 +22,7 @@
       {% for c in classes %}<option value="{{ c.id }}" {{ 'selected' if class_id==c.id }}>{{ c.name }}</option>{% endfor %}
     </select>
     <button class="btn-ltt-outline"><i class="bi bi-search"></i> Rechercher</button>
-    <button type="button" class="btn-ltt-outline no-print" onclick="window.print()"><i class="bi bi-printer-fill"></i> Imprimer la liste</button>
-    <a href="{{ url_for('students_export', class_id=class_id, q=search) }}" class="btn-ltt-outline no-print"><i class="bi bi-file-earmark-excel-fill"></i> Excel</a>
-    <a href="{{ url_for('students_export_pdf', class_id=class_id, q=search) }}" class="btn-ltt-outline no-print"><i class="bi bi-file-earmark-pdf-fill"></i> PDF avec photos</a>
+    {% if current_user.role == 'directeur' %}<a href="{{ url_for('students_export', class_id=class_id, q=search) }}" class="btn-ltt-outline no-print"><i class="bi bi-file-earmark-excel-fill"></i> Exporter vers Excel</a>{% else %}<button type="button" class="btn-ltt-outline no-print" onclick="window.print()"><i class="bi bi-printer-fill"></i> Imprimer la liste</button><a href="{{ url_for('students_export', class_id=class_id, q=search) }}" class="btn-ltt-outline no-print"><i class="bi bi-file-earmark-excel-fill"></i> Excel</a><a href="{{ url_for('students_export_pdf', class_id=class_id, q=search) }}" class="btn-ltt-outline no-print"><i class="bi bi-file-earmark-pdf-fill"></i> PDF avec photos</a>{% endif %}
     {% if current_user.role == 'directeur' %}<a href="{{ url_for('students_annual_qr_zip', class_id=class_id, q=search) }}" class="btn-ltt-outline no-print"><i class="bi bi-qr-code"></i> QR annuels par classe</a>{% endif %}
     {% if current_user.role in ['directeur','censeur','chef_orientation'] %}
     <a href="{{ url_for('student_enroll', return_class_id=class_id) }}" class="btn-ltt-gold ms-auto"><i class="bi bi-clipboard2-plus-fill"></i> Nouvelle inscription</a>

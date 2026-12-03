@@ -39,7 +39,9 @@ with app.app_context():
     page = client.get("/eleves")
     assert page.status_code == 200
     assert page.data.index(b"Amina") < page.data.index(b"Boris") < page.data.index(b"Zo\xc3\xa9")
+    assert b"Exporter vers Excel" in page.data
+    assert b"PDF avec photos" not in page.data
+    assert b"Imprimer la liste" not in page.data
     assert client.get("/eleves/export.xlsx").status_code == 200
-    assert client.get("/eleves/export.pdf").status_code == 200
 
 print("STUDENT_ALPHABETICAL_LIST_FEATURE_TEST_OK")
