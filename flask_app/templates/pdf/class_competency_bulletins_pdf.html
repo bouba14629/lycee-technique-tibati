@@ -23,16 +23,20 @@
   .meta-table td.info { width: 48%; }
   .meta-table td.details { width: 32%; padding-left: 0; }
   .meta-table td.photo-cell { width: 20%; padding: 0 0 0 5pt; text-align: center; vertical-align: top; }
-  .student-photo { display: block; box-sizing: content-box; width: 60pt; height: 73pt; border: 1pt solid #000; }
+  .student-photo { display: block; box-sizing: content-box; width: 60pt; height: 73pt; border: 0; }
   .line { display: inline-block; border-bottom: .65pt solid #000; min-width: 45pt; height: 9pt; }
   .section-title { font-size: 8.2pt; font-weight: bold; margin: 3pt 0 2pt; }
   table.competencies { width: 100%; border-collapse: collapse; table-layout: auto; font-family: 'Inter', Helvetica, Arial, sans-serif; font-size: 6.55pt; }
   .competencies th, .competencies td { border: .55pt solid #000; padding: 1.15pt 1.8pt; vertical-align: middle; word-wrap: break-word; line-height: 1; }
   .competencies th { background: #d9d9d9; text-align: center; font-size: 5.85pt; line-height: 1.05; height: 27pt; }
+  .competencies th.integrale { font-size: 6.6pt; line-height: 1.05; }
   .competencies td { height: 14pt; }
   .competencies .module { text-align: left; font-weight: bold; }
-  .competencies .mention, .competencies .appreciation { text-align: left; }
+  .competencies .mention { text-align: center; }
+  .competencies .appreciation { text-align: left; }
   .competencies .uea, .competencies .integrale, .competencies .final, .competencies .credit, .competencies .sanction { text-align: center; white-space: nowrap; }
+  .competencies .numeric { font-family: 'Inter', Helvetica, Arial, sans-serif; font-weight: bold; }
+  .competencies .sanction-e { color: #C62828; font-weight: bold; }
   .competencies .signature { font-size: 5.7pt; font-style: italic; }
   .group-row td { background: #d9d9d9; font-weight: bold; text-transform: uppercase; height: 14pt; }
   .total-row td { background: #e9e9e9; font-weight: bold; height: 19pt; }
@@ -75,7 +79,7 @@
     {% for section_name, rows in item.data.sections %}
     <tr class="group-row"><td colspan="9">{{ section_name }}</td></tr>
       {% for row in rows %}<tr>
-        <td class="module">{{ row.module }}</td><td class="uea">{{ row.uea if row.uea is not none else '—' }}</td><td class="integrale">{{ row.integrale if row.integrale is not none else '—' }}</td><td class="final">{{ row.final if row.final is not none else '—' }}</td><td class="credit">{{ row.credit }}</td><td class="mention">{{ row.mention }}</td><td class="sanction">{{ row.sanction }}</td><td class="appreciation">{{ row.appreciation }}</td><td class="signature">{{ row.signature }}</td>
+        <td class="module">{{ row.module }}</td><td class="uea numeric">{{ row.uea if row.uea is not none else '—' }}</td><td class="integrale numeric">{{ row.integrale if row.integrale is not none else '—' }}</td><td class="final numeric">{{ row.final if row.final is not none else '—' }}</td><td class="credit numeric">{{ row.credit }}</td><td class="mention">{{ row.mention }}</td><td class="sanction{% if row.sanction == 'E' %} sanction-e{% endif %}">{{ row.sanction }}</td><td class="appreciation">{{ row.appreciation }}</td><td class="signature">{{ row.signature }}</td>
       </tr>{% endfor %}
     {% endfor %}
     <tr class="total-row"><td colspan="3">Moyenne Générale des notes pondérées</td><td class="center">{{ item.data.overall_final if item.data.overall_final is not none else '—' }}/100</td><td colspan="5"></td></tr>
