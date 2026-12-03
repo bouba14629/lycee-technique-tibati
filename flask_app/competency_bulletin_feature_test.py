@@ -24,6 +24,9 @@ assert 'return "E", "Excellent", "S"' in routes
 assert 'return "-", "Non Acquise - A Reprendre", "E"' in routes
 assert 'class="title-table"' in template and 'class="meta-table"' in template
 assert 'class="photo-cell"' in template
+assert "font-family: 'Inter'" in template
+assert 'table-layout: auto' in template
+assert 'word-wrap: break-word' in template
 assert 'section_name' in template
 assert 'term_number' in template and 'term_number' in routes
 assert 'Moyenne Générale des notes pondérées' in template

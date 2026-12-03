@@ -3,9 +3,11 @@
 <head>
 <meta charset="utf-8">
 <style>
+  @font-face { font-family: 'Inter'; src: url('{{ font_regular }}'); }
+  @font-face { font-family: 'Playfair'; src: url('{{ font_bold }}'); }
   @page { size: A4; margin: 0.55cm 0.7cm; }
   * { box-sizing: border-box; }
-  body { font-family: Helvetica, Arial, sans-serif; color: #000; font-size: 8pt; margin: 0; }
+  body { font-family: 'Inter', Helvetica, Arial, sans-serif; color: #000; font-size: 8pt; margin: 0; }
   .page { page-break-inside: avoid; min-height: 27.8cm; position: relative; }
   .header { width: 100%; border-collapse: collapse; margin-bottom: 2pt; }
   .header td { border: 0; text-align: center; vertical-align: top; font-size: 6.3pt; line-height: 1.18; font-weight: bold; }
@@ -24,19 +26,13 @@
   .student-photo { width: 60pt; height: 73pt; border: 1pt solid #000; }
   .line { display: inline-block; border-bottom: .65pt solid #000; min-width: 45pt; height: 9pt; }
   .section-title { font-size: 8.2pt; font-weight: bold; margin: 3pt 0 2pt; }
-  table.competencies { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 6.35pt; }
-  .competencies th, .competencies td { border: .55pt solid #000; padding: 1.2pt 1pt; vertical-align: middle; }
+  table.competencies { width: 100%; border-collapse: collapse; table-layout: auto; font-family: 'Inter', Helvetica, Arial, sans-serif; font-size: 6.55pt; }
+  .competencies th, .competencies td { border: .55pt solid #000; padding: 1.15pt 1.8pt; vertical-align: middle; word-wrap: break-word; line-height: 1; }
   .competencies th { background: #d9d9d9; text-align: center; font-size: 5.85pt; line-height: 1.05; height: 27pt; }
   .competencies td { height: 14pt; }
-  .competencies .module { width: 20%; }
-  .competencies .uea { width: 10%; text-align: center; }
-  .competencies .integrale { width: 12%; text-align: center; }
-  .competencies .final { width: 10%; text-align: center; }
-  .competencies .credit { width: 9%; text-align: center; }
-  .competencies .mention { width: 10%; text-align: center; }
-  .competencies .sanction { width: 9%; text-align: center; }
-  .competencies .appreciation { width: 12%; }
-  .competencies .signature { width: 8%; font-size: 5.7pt; }
+  .competencies .module, .competencies .mention, .competencies .appreciation { text-align: left; }
+  .competencies .uea, .competencies .integrale, .competencies .final, .competencies .credit, .competencies .sanction { text-align: center; white-space: nowrap; }
+  .competencies .signature { font-size: 5.7pt; }
   .group-row td { background: #d9d9d9; font-weight: bold; text-transform: uppercase; height: 14pt; }
   .total-row td { background: #e9e9e9; font-weight: bold; height: 19pt; }
   .center { text-align: center; }
