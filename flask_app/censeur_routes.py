@@ -1205,25 +1205,50 @@ def _competency_bulletin_data(student, term, cache=None):
     )
     for section_name in section_order:
         sections[section_name] = []
+    final_points = 0.0
+    final_coefficients = 0
+
+    def competency_result(final_score):
+        if final_score is None:
+            return "—", "—", "—"
+        if final_score >= 90:
+            return "E", "Excellent", "S"
+        if final_score >= 85:
+            return "B", "Très Bien", "S"
+        if final_score >= 80:
+            return "C", "Bien", "S"
+        if final_score >= 75:
+            return "D", "Assez Bien", "S"
+        if final_score >= 70:
+            return "E", "Passable", "S"
+        return "-", "Non Acquise - A Reprendre", "E"
+
     for category in data.get("categories", []):
         section_name = section_names.get(category.get("name"), "MODULES DES COMPÉTENCES GÉNÉRALES")
         for row in category.get("rows", []):
             def scaled(value, factor):
                 return round(value * factor, 1) if value is not None else None
 
-            final_score = scaled(row.get("notes_trim"), 5)
+            uea = scaled(row.get("eval_a"), 3)
+            integrale = scaled(row.get("eval_b"), 2)
+            final_score = round(uea + integrale, 1) if uea is not None and integrale is not None else None
+            mention, appreciation, sanction = competency_result(final_score)
+            coefficient = row.get("coef")
+            if final_score is not None and coefficient is not None:
+                final_points += final_score * coefficient
+                final_coefficients += coefficient
             sections[section_name].append({
                 "module": row["course"].subject.name,
-                "uea": scaled(row.get("eval_a"), 3),
-                "integrale": scaled(row.get("eval_b"), 2),
+                "uea": uea,
+                "integrale": integrale,
                 "final": final_score,
-                "credit": "Validé" if final_score is not None and final_score >= 50 else "Non validé" if final_score is not None else "—",
-                "mention": row.get("appreciation") or "—",
-                "sanction": "Exclu" if data.get("conduct_exclusion_label") or data.get("exclusions") else "—",
-                "appreciation": row.get("appreciation") or "—",
+                "credit": coefficient if coefficient is not None else "—",
+                "mention": mention,
+                "sanction": sanction,
+                "appreciation": appreciation,
                 "signature": row["course"].teacher.user.formal_name if row["course"].teacher and row["course"].teacher.user else "—",
             })
-    overall_final = scaled(data.get("overall_avg"), 5)
+    overall_final = round(final_points / final_coefficients, 1) if final_coefficients else None
     class_final = scaled(data.get("class_avg"), 5)
     highest_final = scaled(data.get("highest_avg"), 5)
     lowest_final = scaled(data.get("lowest_avg"), 5)
@@ -1240,8 +1265,8 @@ def _competency_bulletin_data(student, term, cache=None):
         "highest_final": highest_final,
         "lowest_final": lowest_final,
         "position": position,
-        "success": overall_final is not None and overall_final >= 50,
-        "remediation": overall_final is not None and 40 <= overall_final < 50,
+        "success": overall_final is not None and overall_final >= 70,
+        "remediation": False,
         "professional_validation": any(sections[name] for name in (section_order[0],)),
         "school_year": get_current_school_year(),
         "term": term,

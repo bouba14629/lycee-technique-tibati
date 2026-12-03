@@ -18,6 +18,10 @@ assert 'MODULES DES COMPÉTENCES GÉNÉRALES' in routes
 assert 'MODULES DES ENSEIGNEMENTS GÉNÉRAUX' in routes
 assert 'MODULES DES ENSEIGNEMENTS COMPLÉMENTAIRES' in routes
 assert 'Enseignements Divers' in routes
+assert 'final_score = round(uea + integrale, 1)' in routes
+assert '"credit": coefficient' in routes
+assert 'return "E", "Excellent", "S"' in routes
+assert 'return "-", "Non Acquise - A Reprendre", "E"' in routes
 assert 'class="title-table"' in template and 'class="meta-table"' in template
 assert 'class="photo-cell"' in template
 assert 'section_name' in template
