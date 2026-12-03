@@ -9,7 +9,7 @@ os.environ.setdefault("LTT_INITIAL_ADMIN_PASSWORD", "FoundateurTest#2026")
 
 from app import app
 from censeur_routes import _absence_hours
-from excel_utils import absence_hours_workbook
+from excel_utils import absence_hours_workbook, absence_justification_workbook
 from models import Attendance, Course, Department, SchoolClass, Section, Student, Subject, Teacher, User, db
 from pdf_utils import render_pdf
 
@@ -30,6 +30,8 @@ with app.app_context():
     assert _absence_hours(student.id) == 3.5
     workbook = absence_hours_workbook(school_class, [{"student": student, "hours": 3.5, "count": 2, "records": Attendance.query.all()}])
     assert workbook.getvalue().startswith(b"PK")
+    detailed_workbook = absence_justification_workbook([{"student": student, "hours": 3.5, "count": 2, "records": Attendance.query.all(), "reasons": "—"}])
+    assert detailed_workbook.getvalue().startswith(b"PK")
     with app.test_request_context("/"):
         pdf = render_pdf("pdf/absence_class_pdf.html", school_class=school_class,
                          rows=[{"student": student, "hours": 3.5, "count": 2, "records": Attendance.query.all()}])

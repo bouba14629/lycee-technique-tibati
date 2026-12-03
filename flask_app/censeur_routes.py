@@ -630,6 +630,13 @@ def censeur_schedule_delete(entry_id):
 def censeur_absences():
     user = User.query.get(session["user_id"])
     class_id = request.args.get("class_id", type=int)
+    raw_date = request.args.get("date", "").strip()
+    selected_date = None
+    if raw_date:
+        try:
+            selected_date = date.fromisoformat(raw_date)
+        except ValueError:
+            raw_date = ""
     scoped_class_ids = user_scoped_class_ids(user) if user.role == "surveillant_general" else None
     classes_q = SchoolClass.query.join(Department).order_by(Department.name, SchoolClass.level)
     if scoped_class_ids is not None:
@@ -645,6 +652,8 @@ def censeur_absences():
         records_q = records_q.filter(Student.class_id == class_id)
     elif scoped_class_ids is not None:
         records_q = records_q.filter(Student.class_id.in_(scoped_class_ids))
+    if selected_date:
+        records_q = records_q.filter(Attendance.date == selected_date)
     records = records_q.order_by(Attendance.date.desc()).all()
     grouped = {}
     for record in records:
@@ -668,7 +677,8 @@ def censeur_absences():
         })
     absence_rows.sort(key=lambda row: (-row["hours"], row["student"].last_name, row["student"].first_name))
     total_hours = round(sum(row["hours"] for row in absence_rows), 2)
-    return render_template("censeur_absences.html", absence_rows=absence_rows, classes=classes, class_id=class_id, total_hours=total_hours)
+    return render_template("censeur_absences.html", absence_rows=absence_rows, classes=classes, class_id=class_id,
+                           selected_date=raw_date, total_hours=total_hours)
 
 
 def _attendance_duration(record):
@@ -762,6 +772,13 @@ def surveillant_absences_export_all_xlsx():
     from excel_utils import absence_justification_workbook
     user = User.query.get(session["user_id"])
     class_id = request.args.get("class_id", type=int)
+    raw_date = request.args.get("date", "").strip()
+    selected_date = None
+    if raw_date:
+        try:
+            selected_date = date.fromisoformat(raw_date)
+        except ValueError:
+            raw_date = ""
     scoped = user_scoped_class_ids(user)
     q = Attendance.query.join(Student).filter(Attendance.type == "Absence")
     if class_id:
@@ -770,17 +787,22 @@ def surveillant_absences_export_all_xlsx():
         q = q.filter(Student.class_id == class_id)
     elif scoped is not None:
         q = q.filter(Student.class_id.in_(scoped))
+    if selected_date:
+        q = q.filter(Attendance.date == selected_date)
     grouped = {}
     for record in q.order_by(Attendance.date.desc()).all():
         grouped.setdefault(record.student_id, []).append(record)
     rows = []
     for records in grouped.values():
         student = records[0].student
-        rows.append({"student": student, "records": records, "hours": _absence_hours(student.id), "count": len(records),
+        rows.append({"student": student, "records": records,
+                     "hours": round(sum(_attendance_duration(record) for record in records), 2), "count": len(records),
                      "types": ", ".join(sorted({r.type for r in records})),
                      "reasons": ", ".join(sorted({r.reason for r in records if r.reason})) or "—"})
     rows.sort(key=lambda row: (-row["hours"], row["student"].last_name, row["student"].first_name))
     title = "Absences à justifier" + (f" — {rows[0]['student'].school_class.name}" if class_id and rows else "")
+    if selected_date:
+        title += f" — {selected_date.strftime('%d/%m/%Y')}"
     return send_file(absence_justification_workbook(rows, title), mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                      as_attachment=True, download_name="Absences_a_justifier.xlsx")
 

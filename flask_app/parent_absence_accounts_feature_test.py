@@ -36,6 +36,9 @@ assert '"record_details": [{' in censeur
 assert 'Date / heures et actions' in cumulative and 'detail.date' in cumulative and 'detail.hours' in cumulative
 assert 'd-flex align-items-center justify-content-between gap-2 mb-1' in cumulative
 assert "url_for('censeur_absence_delete', att_id=a.id)" in cumulative
+assert 'name="date"' in cumulative and 'selected_date' in cumulative
+assert 'date=selected_date' in cumulative
+assert 'Attendance.date == selected_date' in censeur
 assert daily.count('Total général des heures d’absence') == 1
 assert cumulative.count('Total général des heures d’absence') == 1
 assert 'attendance_rate = 100 - absence_rate' in utils
