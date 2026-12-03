@@ -8,17 +8,20 @@
   body { font-family: Helvetica, Arial, sans-serif; color: #000; font-size: 8pt; margin: 0; }
   .page { page-break-inside: avoid; min-height: 27.8cm; position: relative; }
   .header { width: 100%; border-collapse: collapse; margin-bottom: 2pt; }
-  .header td { width: 33.333%; border: 0; text-align: center; vertical-align: top; font-size: 6.1pt; line-height: 1.18; font-weight: bold; }
-  .header .logo { vertical-align: middle; }
-  .header img { width: 58pt; height: 58pt; }
-  .title { border-bottom: 1.2pt solid #000; padding: 3pt 0 4pt; margin-bottom: 4pt; text-align: center; font-size: 13pt; font-weight: bold; }
-  .meta { width: 100%; border-collapse: collapse; table-layout: fixed; font-weight: bold; line-height: 1.25; margin-bottom: 4pt; }
-  .meta col.name { width: 38%; }
-  .meta col.class { width: 24%; }
-  .meta col.matricule { width: 24%; }
-  .meta col.effectif { width: 14%; }
-  .meta td { border: 0; padding: 1.2pt 3pt; vertical-align: top; overflow-wrap: break-word; word-break: normal; }
-  .meta .name-value { white-space: normal; }
+  .header td { border: 0; text-align: center; vertical-align: top; font-size: 6.3pt; line-height: 1.18; font-weight: bold; }
+  .header .left, .header .right { width: 26%; }
+  .header .logo { width: 48%; vertical-align: middle; }
+  .header img { width: 68pt; height: 68pt; }
+  .title-table { width: 100%; border-top: 0; border-bottom: 2pt solid #000; margin: 3pt 0 3pt; border-collapse: collapse; }
+  .title-table td { border: 0; }
+  .title { padding: 2pt 0 2pt; text-align: center; font-size: 13pt; font-weight: bold; }
+  .section-name { text-align: center; font-size: 8.2pt; font-weight: bold; color: #0B2545; letter-spacing: .25pt; }
+  .meta-table { width: 100%; table-layout: fixed; margin-bottom: 3pt; font-size: 6.8pt; font-weight: bold; line-height: 1.2; border-collapse: collapse; }
+  .meta-table td { border: 0; padding: .6pt 8pt .6pt 0; vertical-align: top; overflow-wrap: break-word; word-break: normal; }
+  .meta-table td.info { width: 48%; }
+  .meta-table td.details { width: 32%; padding-left: 0; }
+  .meta-table td.photo-cell { width: 20%; padding: 0 0 0 5pt; text-align: center; vertical-align: top; }
+  .student-photo { width: 60pt; height: 73pt; border: 1pt solid #000; }
   .line { display: inline-block; border-bottom: .65pt solid #000; min-width: 45pt; height: 9pt; }
   .section-title { font-size: 8.2pt; font-weight: bold; margin: 3pt 0 2pt; }
   table.competencies { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 6.35pt; }
@@ -55,16 +58,19 @@
 {% for item in students_data %}
 <div class="page" style="{{ 'page-break-after: always;' if not loop.last }}">
   <table class="header"><tr>
-    <td>RÉPUBLIQUE DU CAMEROUN<br>Paix – Travail – Patrie<br>RÉGION DE L'ADAMAOUA<br>DDRES/DDES-DJEREM<br>LYCÉE TECHNIQUE DE TIBATI<br>Mle : 2CE1TEFD110320092</td>
+    <td class="left">RÉPUBLIQUE DU CAMEROUN<br>Paix – Travail – Patrie<br>RÉGION DE L'ADAMAOUA<br>DDRES/DDES-DJEREM<br>LYCÉE TECHNIQUE DE TIBATI<br><span>Mle : 2CE1TEFD110320092</span></td>
     <td class="logo"><img src="{{ logo_path }}" alt="Logo du Lycée Technique de Tibati"></td>
-    <td>REPUBLIC OF CAMEROON<br>Peace – Work – Fatherland<br>ADAMAWA REGION<br>RDSE/DDES-DJEREM<br>G.T.H.S OF TIBATI<br>Mle : 2CE1TEFD110320092</td>
+    <td class="right">REPUBLIC OF CAMEROON<br>Peace – Work – Fatherland<br>ADAMAWA REGION<br>RDSE/DDES-DJEREM<br>G.T.H.S OF TIBATI<br><span>Mle : 2CE1TEFD110320092</span></td>
   </tr></table>
-  <div class="title">BULLETIN DE COMPÉTENCES : Trimestre n° {{ item.data.term_number }}</div>
-  <table class="meta">
-    <colgroup><col class="name"><col class="class"><col class="matricule"><col class="effectif"></colgroup>
-    <tr><td>Année Scolaire : {{ item.data.school_year }}</td><td colspan="3">Série/Spécialité : {{ item.student.school_class.department.name if item.student.school_class and item.student.school_class.department else '—' }}</td></tr>
-    <tr><td class="name-value">Nom de l'Élève : {{ item.student.full_name }}</td><td>Classe : {{ item.student.school_class.name if item.student.school_class else '—' }}</td><td>Matricule : {{ item.student.matricule }}</td><td>Effectif : {{ item.student.school_class.students|length if item.student.school_class else '—' }}</td></tr>
-    <tr><td>Né(e) le : {{ item.student.dob.strftime('%d/%m/%Y') if item.student.dob else '—' }}</td><td>à {{ item.student.birth_place or '—' }}</td><td>Sexe : {{ item.student.sex or '—' }}</td><td>Statut : {{ 'Redoublant' if item.student.is_repeater else 'Régulier' }}</td></tr>
+  <table class="title-table">
+    <tr><td style="width:20%;"></td><td style="width:57%;"><div class="title">BULLETIN DE COMPÉTENCES : Trimestre n° {{ item.data.term_number }}</div><div class="section-name">SECTION {{ item.student.school_class.department.section.name|upper|replace('SECTION ', '') if item.student.school_class and item.student.school_class.department and item.student.school_class.department.section else '' }}</div></td><td style="width:23%;"></td></tr>
+  </table>
+  <table class="meta-table">
+    <tr>
+      <td class="info"><strong>Nom de l'Élève :</strong> {{ item.student.full_name }}<br><strong>Né(e) le :</strong> {{ item.student.dob.strftime('%d/%m/%Y') if item.student.dob else '—' }} à {{ item.student.birth_place or '—' }}<br><strong>Identifiant Unique :</strong> {{ item.student.matricule }}<br><strong>Sexe :</strong> {{ item.student.sex or '—' }}<br><strong>Statut :</strong> {{ 'Redoublant' if item.student.is_repeater else 'Régulier' }}</td>
+      <td class="details"><strong>Année Scolaire :</strong> {{ item.data.school_year }}<br><strong>Série/Spécialité :</strong> {{ item.student.school_class.department.name if item.student.school_class and item.student.school_class.department else '—' }}<br><strong>Classe :</strong> {{ item.student.school_class.name if item.student.school_class else '—' }}<br><strong>Effectif :</strong> {{ item.student.school_class.students|length if item.student.school_class else '—' }}</td>
+      <td class="photo-cell">{% if item.photo_path and (item.photo_available is not defined or item.photo_available) %}<img class="student-photo" src="{{ item.photo_path }}" alt="Photo de {{ item.student.full_name }}">{% endif %}</td>
+    </tr>
   </table>
   <div class="section-title">I. ÉVALUATIONS ET MAÎTRISE DES COMPÉTENCES :</div>
   <table class="competencies">
