@@ -35,6 +35,8 @@ assert '(Signature)' not in template
 assert 'Signature &amp; Cachet' not in template
 assert 'font-weight: bold' in template and 'font-style: italic' in template
 assert "L'ÉPREUVE<br>INTÉGRATION" in template
+assert 'white-space: nowrap' in template and 'final-low' in template
+assert 'row.final < 70' in template
 assert 'box-sizing: content-box' in template and 'width: 60pt' in template and 'height: 60pt' in template
 assert 'border: 0' in template
 
