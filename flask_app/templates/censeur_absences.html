@@ -13,7 +13,7 @@
     <strong>Total général des heures d’absence</strong><span class="fs-5 fw-bold">{{ total_hours }} h</span>
   </div>
   <table class="table-ltt">
-    <thead><tr><th>Élève</th><th>Classe</th><th>Heures cumulées</th><th>Nombre</th><th>Type</th><th>Motif(s)</th>{% if current_user.role == 'surveillant_general' %}<th>Date / heures</th><th>Actions</th>{% endif %}</tr></thead>
+    <thead><tr><th>Élève</th><th>Classe</th><th>Heures cumulées</th><th>Nombre</th><th>Type</th><th>Motif(s)</th>{% if current_user.role == 'surveillant_general' %}<th>Date / heures et actions</th>{% endif %}</tr></thead>
     <tbody>
     {% for row in absence_rows %}
       <tr>
@@ -21,9 +21,9 @@
         <td>{{ row.student.school_class.name if row.student.school_class }}</td>
         <td><strong>{{ row.hours }} h</strong></td>
         <td>{{ row.count }}</td><td>{{ row.types }}</td><td>{{ row.reasons }}</td>
-        {% if current_user.role == 'surveillant_general' %}<td>{% for detail in row.record_details %}<div class="mb-1">{{ detail.date }}<br><strong>{{ detail.hours }} h</strong></div>{% endfor %}</td><td class="text-end">{% for detail in row.record_details %}{% set a = detail.record %}<div class="d-flex gap-1 justify-content-end mb-1"><a href="{{ url_for('censeur_absence_justify', att_id=a.id) }}" class="btn-ltt-gold py-1 px-2" style="font-size:11.5px;"><i class="bi bi-check2"></i> Justifier</a><form method="POST" action="{{ url_for('censeur_absence_delete', att_id=a.id) }}" onsubmit="return confirm('Supprimer cette absence ?');"><button class="btn btn-sm btn-outline-danger py-1 px-2" style="font-size:11.5px;"><i class="bi bi-trash"></i></button></form></div>{% endfor %}</td>{% endif %}
+        {% if current_user.role == 'surveillant_general' %}<td>{% for detail in row.record_details %}{% set a = detail.record %}<div class="d-flex align-items-center justify-content-between gap-2 mb-1"><span class="text-nowrap">{{ detail.date }}<br><strong>{{ detail.hours }} h</strong></span><span class="d-flex gap-1 flex-nowrap"><a href="{{ url_for('censeur_absence_justify', att_id=a.id) }}" class="btn-ltt-gold py-1 px-2" style="font-size:11.5px;"><i class="bi bi-check2"></i> Justifier</a><form method="POST" action="{{ url_for('censeur_absence_delete', att_id=a.id) }}" onsubmit="return confirm('Supprimer cette absence ?');"><button class="btn btn-sm btn-outline-danger py-1 px-2" style="font-size:11.5px;"><i class="bi bi-trash"></i></button></form></span></div>{% endfor %}</td>{% endif %}
       </tr>
-    {% else %}<tr><td colspan="{{ 8 if current_user.role == 'surveillant_general' else 6 }}" class="text-muted text-center py-4">Aucune absence enregistrée pour ce périmètre.</td></tr>{% endfor %}
+    {% else %}<tr><td colspan="{{ 7 if current_user.role == 'surveillant_general' else 6 }}" class="text-muted text-center py-4">Aucune absence enregistrée pour ce périmètre.</td></tr>{% endfor %}
     </tbody>
   </table>
 </div>
