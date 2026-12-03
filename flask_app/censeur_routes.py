@@ -655,6 +655,11 @@ def censeur_absences():
         absence_rows.append({
             "student": student,
             "records": student_records,
+            "record_details": [{
+                "record": record,
+                "date": record.date.strftime("%d/%m/%Y") if record.date else "—",
+                "hours": _attendance_duration(record),
+            } for record in student_records],
             # Inclut toutes les matières, notamment Orientation Scolaire.
             "hours": round(sum(_attendance_duration(record) for record in student_records), 2),
             "count": len(student_records),

@@ -32,6 +32,8 @@ assert 'Ajouter élève(s)' in users
 assert 'Les associations existantes sont conservées.' in users
 assert 'total_hours = round(sum(row["hours"] for row in rows), 2)' in censeur
 assert 'total_hours = round(sum(row["hours"] for row in absence_rows), 2)' in censeur
+assert '"record_details": [{' in censeur
+assert 'Date / heures' in cumulative and 'detail.date' in cumulative and 'detail.hours' in cumulative
 assert daily.count('Total général des heures d’absence') == 1
 assert cumulative.count('Total général des heures d’absence') == 1
 assert 'attendance_rate = 100 - absence_rate' in utils
