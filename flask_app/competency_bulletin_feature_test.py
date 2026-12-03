@@ -35,6 +35,7 @@ assert '(Signature)' not in template
 assert 'Signature &amp; Cachet' not in template
 assert 'font-weight: bold' in template and 'font-style: italic' in template
 assert "L'ÉPREUVE<br>INTÉGRATION" in template
-assert 'box-sizing: content-box' in template and 'width: 60pt' in template and 'height: 73pt' in template
+assert 'box-sizing: content-box' in template and 'width: 60pt' in template and 'height: 60pt' in template
+assert 'border: 0' in template
 
 print("COMPETENCY_BULLETIN_FEATURE_TEST_OK")
