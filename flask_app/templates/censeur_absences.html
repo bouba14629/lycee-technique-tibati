@@ -4,9 +4,8 @@
 {% block content %}
 <div class="card-ltt">
   <form method="GET" class="d-flex gap-2 mb-3 flex-wrap align-items-end">
-    <select name="class_id" class="form-select" style="max-width:260px;"><option value="">Toutes les classes autorisées</option>{% for c in classes %}<option value="{{ c.id }}" {{ 'selected' if class_id==c.id }}>{{ c.name }} — {{ c.department.name }}</option>{% endfor %}</select>
-    <label class="small text-muted">Date de l’absence<input type="date" name="date" value="{{ selected_date or '' }}" class="form-control"></label>
-    <button type="submit" class="btn-ltt-navy"><i class="bi bi-funnel"></i> Filtrer</button>
+    <select name="class_id" class="form-select" style="max-width:260px;" onchange="this.form.submit()"><option value="">Toutes les classes autorisées</option>{% for c in classes %}<option value="{{ c.id }}" {{ 'selected' if class_id==c.id }}>{{ c.name }} — {{ c.department.name }}</option>{% endfor %}</select>
+    <label class="small text-muted">Date de l’absence<input type="date" name="date" value="{{ selected_date or '' }}" class="form-control" onchange="this.form.submit()"></label>
     <a class="btn-ltt-outline" href="{{ url_for('censeur_absences') }}">Réinitialiser</a>
     {% if current_user.role == 'surveillant_general' %}<a class="btn-ltt-outline" href="{{ url_for('surveillant_absences_export_all_xlsx', class_id=class_id, date=selected_date) }}"><i class="bi bi-file-earmark-excel"></i> Exporter Excel</a>{% endif %}
     <a class="btn-ltt-navy" href="{{ url_for('surveillant_daily_absences') }}"><i class="bi bi-calendar-day"></i> Absences quotidiennes</a>

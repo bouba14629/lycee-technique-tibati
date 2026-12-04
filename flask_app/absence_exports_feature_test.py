@@ -3,6 +3,9 @@ os.environ["DATABASE_URL"] = "sqlite:////tmp/ltt-isolated-absence_exports_featur
 os.environ["LTT_ENV"] = "development"
 
 from datetime import date
+from io import BytesIO
+
+from openpyxl import load_workbook
 
 os.environ.setdefault("LTT_ENV", "development")
 os.environ.setdefault("LTT_INITIAL_ADMIN_PASSWORD", "FoundateurTest#2026")
@@ -32,6 +35,9 @@ with app.app_context():
     assert workbook.getvalue().startswith(b"PK")
     detailed_workbook = absence_justification_workbook([{"student": student, "hours": 3.5, "count": 2, "records": Attendance.query.all(), "reasons": "—"}])
     assert detailed_workbook.getvalue().startswith(b"PK")
+    detail_sheet = load_workbook(BytesIO(detailed_workbook.getvalue()), read_only=True).active
+    assert [detail_sheet.cell(3, column).value for column in range(1, 7)] == ["Matricule", "Élève", "Classe", "Heures cumulées", "Nombre", "Motif(s)"]
+    assert detail_sheet.cell(3, 7).value is None
     with app.test_request_context("/"):
         pdf = render_pdf("pdf/absence_class_pdf.html", school_class=school_class,
                          rows=[{"student": student, "hours": 3.5, "count": 2, "records": Attendance.query.all()}])
