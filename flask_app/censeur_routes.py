@@ -2190,7 +2190,7 @@ def _gender_course_metrics_bulk(courses, term):
     return metrics
 
 
-def _compute_indicators(user, term, department_id=None, class_ids=None, subject_ids=None, course_id=None, date_from=None, date_to=None):
+def _compute_indicators(user, term, department_id=None, class_ids=None, subject_ids=None, course_id=None, date_from=None, date_to=None, division_name=None):
     from models import TeacherIndicator, Teacher, Course, Subject, CustomIndicatorType, CustomIndicatorValue
     scoped_dept_ids = user_scoped_department_ids(user) if user.role in ("censeur", "chef_orientation", "chef_travaux") else None
     teachers_q = Teacher.query
@@ -2211,6 +2211,13 @@ def _compute_indicators(user, term, department_id=None, class_ids=None, subject_
                                                Teacher.id.in_(cross_section_teacher_ids or [-1])))
         else:
             teachers_q = teachers_q.filter(Teacher.department_id.in_(scoped_dept_ids))
+    if division_name:
+        animator_teacher_ids = db.session.query(PedagogicalAnimator.teacher_id).filter(
+            PedagogicalAnimator.division == division_name
+        )
+        if user.section_id:
+            animator_teacher_ids = animator_teacher_ids.filter(PedagogicalAnimator.section_id == user.section_id)
+        teachers_q = teachers_q.filter(Teacher.id.in_(animator_teacher_ids))
     teachers = teachers_q.options(joinedload(Teacher.user)).all()
     if user.role == "chef_orientation":
         # Les saisies des conseillers sont centralisées exclusivement ici.
@@ -2331,6 +2338,7 @@ def censeur_indicators():
     if class_id and class_id not in class_ids:
         class_ids.append(class_id)
     subject_ids = list(dict.fromkeys(request.args.getlist("subject_ids", type=int)))
+    division_name = request.args.get("division_name", "").strip()
     course_id = request.args.get("course_id", type=int)
     assessment_id = request.args.get("assessment_id", type=int)
     def _query_date(name):
@@ -2350,6 +2358,12 @@ def censeur_indicators():
     if scoped_dept_ids is not None:
         departments_q = departments_q.filter(Department.id.in_(scoped_dept_ids))
     available_departments = departments_q.all()
+    divisions_q = PedagogicalAnimator.query.with_entities(PedagogicalAnimator.division).distinct()
+    if user.section_id:
+        divisions_q = divisions_q.filter(PedagogicalAnimator.section_id == user.section_id)
+    available_divisions = [item[0] for item in divisions_q.order_by(db.func.lower(PedagogicalAnimator.division)).all()]
+    if division_name and division_name not in available_divisions:
+        division_name = None
     if department_id and department_id not in {item.id for item in available_departments}:
         abort(403)
     classes_q = SchoolClass.query.join(Department).order_by(Department.name, SchoolClass.level)
@@ -2406,7 +2420,7 @@ def censeur_indicators():
         abort(403)
     rows, totals, missing, custom_types = _compute_indicators(
         user, term, department_id=department_id, class_ids=class_ids, subject_ids=subject_ids, course_id=course_id,
-        date_from=date_from, date_to=date_to
+        date_from=date_from, date_to=date_to, division_name=division_name
     )
     assessments_q = PlannedAssessment.query.join(Course).join(SchoolClass).filter(PlannedAssessment.term == term)
     if user.role == "chef_travaux":
@@ -2504,7 +2518,8 @@ def censeur_indicators():
                             subject_ids=subject_ids, available_assessments=available_assessments,
                             evaluation_rows=evaluation_rows, evaluation_totals=evaluation_totals,
                             department_id=department_id, available_departments=available_departments, orientation_mode=orientation_mode,
-                            date_from=date_from, date_to=date_to, crm_mode=crm_mode)
+                            date_from=date_from, date_to=date_to, crm_mode=crm_mode,
+                            division_name=division_name, available_divisions=available_divisions)
 
 
 @app.route("/censeur/indicateurs/export.xlsx")
@@ -2529,15 +2544,22 @@ def censeur_indicators_export():
     if class_id and class_id not in class_ids:
         class_ids.append(class_id)
     subject_ids = list(dict.fromkeys(request.args.getlist("subject_ids", type=int)))
+    division_name = request.args.get("division_name", "").strip()
     course_id = request.args.get("course_id", type=int)
     scoped_dept_ids = user_scoped_department_ids(user) if user.role in ("censeur", "chef_orientation", "chef_travaux") else None
     if department_id:
         department = Department.query.get_or_404(department_id)
         if scoped_dept_ids is not None and department.id not in scoped_dept_ids:
             abort(403)
+    divisions_q = PedagogicalAnimator.query.with_entities(PedagogicalAnimator.division).distinct()
+    if user.section_id:
+        divisions_q = divisions_q.filter(PedagogicalAnimator.section_id == user.section_id)
+    available_divisions = {item[0] for item in divisions_q.all()}
+    if division_name and division_name not in available_divisions:
+        abort(403)
     rows, totals, missing, custom_types = _compute_indicators(
         user, term, department_id=department_id, class_ids=class_ids, subject_ids=subject_ids, course_id=course_id,
-        date_from=date_from, date_to=date_to
+        date_from=date_from, date_to=date_to, division_name=division_name
     )
     wb_io = indicators_workbook(rows, totals, term, custom_types,
                                 include_gender=user.role not in ("chef_orientation", "chef_travaux", "censeur_crm", "chef_crm"),
