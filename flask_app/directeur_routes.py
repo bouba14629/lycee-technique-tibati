@@ -242,12 +242,15 @@ def dir_users():
     users = q.order_by(sort_col).all()
     is_director = session.get("role") == "directeur"
     sections = Section.query.order_by(Section.name).all() if is_director else []
+    teachers = (Teacher.query.join(User, Teacher.user_id == User.id)
+                .filter(User.role == "enseignant", User.active.is_(True))
+                .order_by(User.full_name).all()) if is_director else []
     available_students = (Student.query.order_by(Student.last_name, Student.first_name).all()
                           if is_director and role_filter in ("", "parent") else [])
     return render_template("dir_users.html", users=users, role_filter=role_filter, search=search,
                             sort=sort, sort_dir=sort_dir,
                             sections=sections, staff_grades=STAFF_GRADES,
-                            available_students=available_students)
+                            available_students=available_students, teachers=teachers)
 
 
 @app.route("/directeur/utilisateurs/export.xlsx")
@@ -277,6 +280,9 @@ def dir_users_export():
 def dir_user_new():
     departments = Department.query.order_by(Department.name).all()
     sections = Section.query.order_by(Section.name).all()
+    teachers = (Teacher.query.join(User, Teacher.user_id == User.id)
+                .filter(User.role == "enseignant", User.active.is_(True))
+                .order_by(User.full_name).all())
     if request.method == "POST":
         full_name = request.form.get("full_name", "").strip()
         role = request.form.get("role")
@@ -285,8 +291,17 @@ def dir_user_new():
         civility = request.form.get("civility", "").strip()
         section_id = request.form.get("section_id", type=int)
         grade = request.form.get("grade", "").strip()
+        pedagogical_teacher_id = request.form.get("pedagogical_teacher_id", type=int)
         valid_roles = ("directeur", "censeur", "censeur_crm", "surveillant_general", "conseiller_orientation",
-                       "chef_orientation", "chef_travaux", "chef_crm", "intendant", "chef_apps", "enseignant")
+                       "chef_orientation", "chef_travaux", "chef_crm", "intendant", "chef_apps",
+                       "animateur_pedagogique", "enseignant")
+        pedagogical_teacher = None
+        if role == "animateur_pedagogique":
+            pedagogical_teacher = next((item for item in teachers if item.id == pedagogical_teacher_id), None)
+            if not pedagogical_teacher:
+                flash("Sélectionnez un enseignant existant pour le compte Animateur Pédagogique.", "warning")
+                return redirect(url_for("dir_user_new"))
+            full_name = pedagogical_teacher.user.full_name
         if not full_name or role not in valid_roles:
             flash("Nom complet et rôle valides requis (les élèves/parents sont créés via Inscription).", "warning")
             return redirect(url_for("dir_user_new"))
@@ -297,7 +312,8 @@ def dir_user_new():
         temp_pw = generate_account_password(full_name, role)
         u = User(username=uname, role=role, full_name=full_name, email=email, phone=phone, civility=civility or None,
                  must_change_password=True,
-                 section_id=section_id if role in ("censeur", "chef_orientation", "surveillant_general", "chef_travaux") else None,
+                 section_id=(pedagogical_teacher.department.section_id if role == "animateur_pedagogique" and pedagogical_teacher and pedagogical_teacher.department else section_id if role in ("censeur", "chef_orientation", "surveillant_general", "chef_travaux") else None),
+                 pedagogical_teacher_id=pedagogical_teacher.id if pedagogical_teacher else None,
                  grade=grade if role != "enseignant" else None)
         u.set_password(temp_pw)
         db.session.add(u)
@@ -315,7 +331,7 @@ def dir_user_new():
         db.session.commit()
         flash(f"Compte créé — identifiant : {uname} — mot de passe : {temp_pw}", "success")
         return redirect(url_for("dir_users"))
-    return render_template("dir_user_new.html", departments=departments, sections=sections)
+    return render_template("dir_user_new.html", departments=departments, sections=sections, teachers=teachers)
 
 
 def _intendant_filter_context(values):
@@ -637,6 +653,15 @@ def dir_user_edit(user_id):
     u.full_name = request.form.get("full_name", u.full_name).strip()
     u.email = request.form.get("email", u.email or "").strip()
     u.phone = request.form.get("phone", u.phone or "").strip()
+    if u.role == "animateur_pedagogique":
+        teachers = (Teacher.query.join(User, Teacher.user_id == User.id)
+                    .filter(User.role == "enseignant", User.active.is_(True)).all())
+        selected_teacher = next((item for item in teachers if item.id == request.form.get("pedagogical_teacher_id", type=int)), None)
+        if not selected_teacher:
+            flash("Sélectionnez un enseignant existant pour le compte Animateur Pédagogique.", "warning")
+            return redirect(url_for("dir_users", role=request.form.get("role_filter", "")))
+        u.pedagogical_teacher_id = selected_teacher.id
+        u.full_name = selected_teacher.user.full_name
     section_id = request.form.get("section_id", type=int)
     if u.role in ("censeur", "surveillant_general", "chef_travaux"):
         u.section_id = section_id

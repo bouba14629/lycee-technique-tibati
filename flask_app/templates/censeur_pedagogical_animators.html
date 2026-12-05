@@ -10,11 +10,11 @@
   </div>
   <form method="post" class="row g-3">
     <div class="col-lg-4">
-      <label class="form-label fw-semibold" for="teacher_id">Enseignant</label>
+      <label class="form-label fw-semibold" for="teacher_id">Animateur Pédagogique</label>
       <select class="form-select" id="teacher_id" name="teacher_id" required>
-        <option value="">Sélectionner un enseignant</option>
-        {% for teacher in teachers %}
-        <option value="{{ teacher.id }}">{{ teacher.user.formal_name }}</option>
+        <option value="">Sélectionner un Animateur Pédagogique enregistré</option>
+        {% for account in animator_accounts %}
+        <option value="{{ account.id }}">{{ account.formal_name }}{% if account.pedagogical_teacher and account.pedagogical_teacher.department %} — {{ account.pedagogical_teacher.department.name }}{% endif %}</option>
         {% endfor %}
       </select>
     </div>
@@ -60,8 +60,8 @@
           <div class="col-md-6">
             <label class="form-label small fw-semibold">Animateur Pédagogique</label>
             <select class="form-select form-select-sm" name="teacher_id" required>
-              {% for teacher in teachers %}
-              <option value="{{ teacher.id }}" {{ 'selected' if teacher.id == animator.teacher_id }}>{{ teacher.user.formal_name }}</option>
+              {% for account in animator_accounts %}
+              <option value="{{ account.id }}" {{ 'selected' if account.pedagogical_teacher_id == animator.teacher_id }}>{{ account.formal_name }}</option>
               {% endfor %}
             </select>
           </div>

@@ -22,7 +22,7 @@ def _safe_drop_all(*args, **kwargs):
 
 db.drop_all = _safe_drop_all
 
-ROLES = ["directeur", "censeur", "censeur_crm", "surveillant_general", "conseiller_orientation", "chef_orientation", "chef_travaux", "chef_crm", "intendant", "chef_apps", "enseignant", "eleve", "parent"]
+ROLES = ["directeur", "censeur", "censeur_crm", "surveillant_general", "conseiller_orientation", "chef_orientation", "chef_travaux", "chef_crm", "intendant", "chef_apps", "animateur_pedagogique", "enseignant", "eleve", "parent"]
 STAFF_GRADES = ["Instituteur", "PLEG", "PLET", "PCEG", "PCET", "IGE", "IPR", "CPE"]
 ROLE_LABELS = {
     "directeur": "Proviseur",
@@ -35,6 +35,7 @@ ROLE_LABELS = {
     "chef_crm": "Chef de Centre CRM",
     "intendant": "Intendant",
     "chef_apps": "Le Chef Service des APPS",
+    "animateur_pedagogique": "Animateur Pédagogique",
     "enseignant": "Enseignant",
     "eleve": "Élève",
     "parent": "Parent",
@@ -57,7 +58,9 @@ class User(db.Model):
     last_login_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     section_id = db.Column(db.Integer, db.ForeignKey("section.id"))  # portée du compte (Censeur/Surveillant Général/Chef des Travaux) — vide = transversal (ex. Censeur Enseignements Généraux)
+    pedagogical_teacher_id = db.Column(db.Integer, db.ForeignKey("teacher.id", use_alter=True), nullable=True)
     section = db.relationship("Section")
+    pedagogical_teacher = db.relationship("Teacher", foreign_keys=[pedagogical_teacher_id])
     grade = db.Column(db.String(30))  # grade administratif (Censeur/Proviseur) — distinct du grade enseignant sur Teacher
 
     def set_password(self, pw):
@@ -166,7 +169,7 @@ class Teacher(db.Model):
     grade = db.Column(db.String(30), default="PLET")  # grade académique (PLEG, PLET, PCEG...)
     hours_due = db.Column(db.Integer, default=18)  # heures dues hebdomadaires
     extra_hours = db.Column(db.Integer, default=0)  # heures supplémentaires
-    user = db.relationship("User", backref=db.backref("teacher_profile", uselist=False))
+    user = db.relationship("User", foreign_keys=[user_id], backref=db.backref("teacher_profile", uselist=False))
     department = db.relationship("Department", backref="teachers")
     courses = db.relationship("Course", backref="teacher")
 

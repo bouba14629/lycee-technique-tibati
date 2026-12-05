@@ -30,14 +30,20 @@ with app.app_context():
     censeur = make_user("censeur.animateurs", "censeur", section.id)
     teacher_user = make_user("enseignant.animateur", "enseignant")
     other_teacher_user = make_user("enseignant.animateur2", "enseignant")
-    db.session.add_all([censeur, teacher_user, other_teacher_user])
+    animator_account = make_user("compte.animateur", "animateur_pedagogique", section.id)
+    other_animator_account = make_user("compte.animateur2", "animateur_pedagogique", section.id)
+    db.session.add_all([censeur, teacher_user, other_teacher_user, animator_account, other_animator_account])
     db.session.flush()
     teacher = Teacher(user_id=teacher_user.id, department_id=department.id)
     other_teacher = Teacher(user_id=other_teacher_user.id, department_id=department.id)
+    db.session.add_all([teacher, other_teacher])
+    db.session.flush()
+    animator_account.pedagogical_teacher_id = teacher.id
+    other_animator_account.pedagogical_teacher_id = other_teacher.id
     first = Subject(name="Anglais", coefficient=1, department_id=department.id)
     second = Subject(name="Mathématiques", coefficient=2, department_id=department.id)
     third = Subject(name="Physique", coefficient=2, department_id=department.id)
-    db.session.add_all([teacher, other_teacher, first, second, third])
+    db.session.add_all([first, second, third])
     db.session.commit()
     first_id, second_id, third_id = first.id, second.id, third.id
 
@@ -52,7 +58,7 @@ with app.app_context():
 
         added = client.post("/censeur/animateurs-pedagogiques", data={
             "division": "Division des sciences",
-            "teacher_id": str(teacher.id),
+            "teacher_id": str(animator_account.id),
             "subject_ids": [str(first_id), str(second_id)],
         }, follow_redirects=True)
         assert added.status_code == 200
@@ -61,7 +67,7 @@ with app.app_context():
         assert b"Division des sciences" in added.data
 
         edited = client.post(f"/censeur/animateurs-pedagogiques/{animator.id}/modifier", data={
-            "division": "Division modifiée", "teacher_id": str(other_teacher.id)
+            "division": "Division modifiée", "teacher_id": str(other_animator_account.id)
         }, follow_redirects=True)
         assert edited.status_code == 200
         assert animator.division == "Division modifiée"

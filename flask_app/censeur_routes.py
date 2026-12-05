@@ -199,14 +199,19 @@ def censeur_teacher_service():
 
 
 def _censeur_animator_scope(user):
-    """Retourne les enseignants et matières visibles par le Censeur connecté."""
-    teachers_query = Teacher.query.join(User).filter(User.role == "enseignant")
+    """Retourne les comptes Animateur Pédagogique et matières visibles par le Censeur."""
+    animator_accounts_query = User.query.filter(User.role == "animateur_pedagogique", User.active.is_(True))
     subjects_query = Subject.query.join(Department)
     if user.section_id:
-        teachers_query = teachers_query.filter(Teacher.department.has(section_id=user.section_id))
         subjects_query = subjects_query.filter(Department.section_id == user.section_id)
-    return (teachers_query.order_by(db.func.lower(User.full_name)).all(),
-            subjects_query.order_by(db.func.lower(Subject.name), Subject.id).all())
+    animator_accounts = animator_accounts_query.order_by(db.func.lower(User.full_name)).all()
+    if user.section_id:
+        animator_accounts = [account for account in animator_accounts
+                             if account.section_id == user.section_id
+                             or (account.pedagogical_teacher and account.pedagogical_teacher.department
+                                 and account.pedagogical_teacher.department.section_id == user.section_id)]
+    animator_accounts = [account for account in animator_accounts if account.pedagogical_teacher]
+    return (animator_accounts, subjects_query.order_by(db.func.lower(Subject.name), Subject.id).all())
 
 
 def _censeur_animator_or_404(animator_id, user):
@@ -220,15 +225,17 @@ def _censeur_animator_or_404(animator_id, user):
 @roles_required("censeur")
 def censeur_pedagogical_animators():
     user = User.query.get(session["user_id"])
-    teachers, subjects = _censeur_animator_scope(user)
-    teacher_ids = {teacher.id for teacher in teachers}
+    animator_accounts, subjects = _censeur_animator_scope(user)
+    animator_account_ids = {account.id for account in animator_accounts}
     subject_ids = {subject.id for subject in subjects}
     if request.method == "POST":
         division = request.form.get("division", "").strip()
-        teacher_id = request.form.get("teacher_id", type=int)
+        animator_account_id = request.form.get("teacher_id", type=int)
+        selected_account = next((account for account in animator_accounts if account.id == animator_account_id), None)
+        teacher_id = selected_account.pedagogical_teacher_id if selected_account else None
         selected_subject_ids = {int(value) for value in request.form.getlist("subject_ids") if value.isdigit()}
-        if not division or teacher_id not in teacher_ids:
-            flash("Sélectionnez un enseignant et renseignez la Division Pédagogique.", "warning")
+        if not division or animator_account_id not in animator_account_ids or not teacher_id:
+            flash("Sélectionnez un Animateur Pédagogique enregistré et renseignez la Division Pédagogique.", "warning")
         elif not selected_subject_ids or not selected_subject_ids.issubset(subject_ids):
             flash("Sélectionnez au moins une matière valide.", "warning")
         else:
@@ -241,7 +248,7 @@ def censeur_pedagogical_animators():
     animators_query = PedagogicalAnimator.query.order_by(db.func.lower(PedagogicalAnimator.division), PedagogicalAnimator.id)
     if user.section_id:
         animators_query = animators_query.filter_by(section_id=user.section_id)
-    return render_template("censeur_pedagogical_animators.html", teachers=teachers, subjects=subjects,
+    return render_template("censeur_pedagogical_animators.html", animator_accounts=animator_accounts, subjects=subjects,
                            animators=animators_query.all())
 
 
@@ -250,11 +257,13 @@ def censeur_pedagogical_animators():
 def censeur_pedagogical_animator_edit(animator_id):
     user = User.query.get(session["user_id"])
     animator = _censeur_animator_or_404(animator_id, user)
-    teachers, _ = _censeur_animator_scope(user)
-    teacher_id = request.form.get("teacher_id", type=int)
+    animator_accounts, _ = _censeur_animator_scope(user)
+    animator_account_id = request.form.get("teacher_id", type=int)
+    selected_account = next((account for account in animator_accounts if account.id == animator_account_id), None)
+    teacher_id = selected_account.pedagogical_teacher_id if selected_account else None
     division = request.form.get("division", "").strip()
-    if not division or teacher_id not in {teacher.id for teacher in teachers}:
-        flash("La division et l’enseignant sélectionné sont obligatoires.", "warning")
+    if not division or not selected_account or not teacher_id:
+        flash("La division et l’Animateur Pédagogique sélectionné sont obligatoires.", "warning")
     else:
         animator.division = division
         animator.teacher_id = teacher_id

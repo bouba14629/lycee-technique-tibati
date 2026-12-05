@@ -7,10 +7,11 @@
   <form method="POST" class="form-ltt">
     <div class="row g-3">
       <div class="col-md-2"><label>Civilité</label><select name="civility" class="form-select" required><option value="" selected disabled>Choisir</option><option value="Mme.">Mme.</option><option value="M.">M.</option></select></div>
-      <div class="col-md-6"><label>Nom complet</label><input type="text" name="full_name" class="form-control" required></div>
+      <div class="col-md-6" id="freeNameField"><label>Nom complet</label><input type="text" name="full_name" id="freeFullName" class="form-control"></div>
+      <div class="col-md-6" id="animatorTeacherField" style="display:none;"><label>Nom complet de l’enseignant</label><select name="pedagogical_teacher_id" id="pedagogicalTeacherSelect" class="form-select"><option value="">— Choisir un enseignant enregistré —</option>{% for teacher in teachers %}<option value="{{ teacher.id }}">{{ teacher.user.full_name }}{% if teacher.department %} — {{ teacher.department.name }}{% endif %}</option>{% endfor %}</select><div class="text-muted mt-1" style="font-size:11px;">Le nom du compte sera repris automatiquement depuis l’enseignant sélectionné.</div></div>
       <div class="col-md-4">
         <label>Niveau d'accréditation (rôle)</label>
-          <select name="role" class="form-select" id="roleSelect" onchange="document.getElementById('teacherFields').style.display = this.value=='enseignant' ? 'flex' : 'none'; document.getElementById('counselorHoursFields').style.display = this.value=='conseiller_orientation' ? 'block' : 'none'; document.getElementById('sectionFields').style.display = ['censeur','chef_orientation','surveillant_general','chef_travaux'].includes(this.value) ? 'block' : 'none';">
+          <select name="role" class="form-select" id="roleSelect" onchange="toggleAccountRoleFields()">
           <option value="enseignant">Enseignant</option>
           <option value="censeur">Censeur</option>
           <option value="censeur_crm">Censeur CRM</option>
@@ -21,6 +22,7 @@
           <option value="chef_crm">Chef de Centre CRM</option>
           <option value="intendant">Intendant</option>
           <option value="chef_apps">Le Chef Service des APPS</option>
+          <option value="animateur_pedagogique">Animateur Pédagogique</option>
           <option value="directeur">Proviseur</option>
         </select>
       </div>
@@ -62,4 +64,18 @@
     <a href="{{ url_for('dir_users') }}" class="btn-ltt-outline mt-4">Annuler</a>
   </form>
 </div>
+<script>
+function toggleAccountRoleFields() {
+  const role = document.getElementById('roleSelect').value;
+  const animator = role === 'animateur_pedagogique';
+  document.getElementById('freeNameField').style.display = animator ? 'none' : '';
+  document.getElementById('animatorTeacherField').style.display = animator ? '' : 'none';
+  document.getElementById('freeFullName').required = !animator;
+  document.getElementById('pedagogicalTeacherSelect').required = animator;
+  document.getElementById('teacherFields').style.display = role === 'enseignant' ? 'flex' : 'none';
+  document.getElementById('counselorHoursFields').style.display = role === 'conseiller_orientation' ? 'block' : 'none';
+  document.getElementById('sectionFields').style.display = ['censeur','chef_orientation','surveillant_general','chef_travaux'].includes(role) ? 'block' : 'none';
+}
+toggleAccountRoleFields();
+</script>
 {% endblock %}

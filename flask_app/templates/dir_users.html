@@ -12,7 +12,7 @@
   </form>
   <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
     <div class="btn-group flex-wrap">
-      {% for r, label in [('', 'Tous'), ('directeur','Proviseurs'), ('censeur','Censeurs'), ('censeur_crm','Censeur CRM'), ('surveillant_general','Surveillants'), ('conseiller_orientation','Conseillers'), ('chef_orientation','Chef Service Orientation'), ('chef_travaux','Chefs des Travaux'), ('chef_crm','Chef CRM'), ('intendant','Intendants'), ('chef_apps','Le Chef Service des APPS'), ('enseignant','Enseignants'), ('eleve','Élèves'), ('parent','Parents')] %}
+      {% for r, label in [('', 'Tous'), ('directeur','Proviseurs'), ('censeur','Censeurs'), ('censeur_crm','Censeur CRM'), ('surveillant_general','Surveillants'), ('conseiller_orientation','Conseillers'), ('chef_orientation','Chef Service Orientation'), ('chef_travaux','Chefs des Travaux'), ('chef_crm','Chef CRM'), ('intendant','Intendants'), ('chef_apps','Le Chef Service des APPS'), ('animateur_pedagogique','Animateurs Pédagogiques'), ('enseignant','Enseignants'), ('eleve','Élèves'), ('parent','Parents')] %}
       <a href="{{ url_for('dir_users', role=r, q=search) }}" class="btn-ltt-outline me-1 mb-1" style="{{ 'background:var(--navy-900);color:#fff;' if role_filter==r }}">{{ label }}</a>
       {% endfor %}
     </div>
@@ -87,6 +87,9 @@
             <label>Date de naissance</label><input type="date" name="dob" class="form-control mb-2" value="{{ u.student_profile.dob.isoformat() if u.student_profile.dob else '' }}">
             <label>Lieu de naissance</label><input type="text" name="birth_place" class="form-control mb-2" value="{{ u.student_profile.birth_place or '' }}">
             <label>Adresse</label><input type="text" name="address" class="form-control mb-2" value="{{ u.student_profile.address or '' }}">
+            {% endif %}
+            {% if u.role == 'animateur_pedagogique' %}
+            <label>Enseignant rattaché</label><select name="pedagogical_teacher_id" class="form-select mb-2" required><option value="">— Choisir un enseignant enregistré —</option>{% for teacher in teachers %}<option value="{{ teacher.id }}" {{ 'selected' if u.pedagogical_teacher_id==teacher.id }}>{{ teacher.user.full_name }}{% if teacher.department %} — {{ teacher.department.name }}{% endif %}</option>{% endfor %}</select>
             {% endif %}
             <label>Grade</label>
             <input type="text" name="grade" class="form-control mb-1" list="teacher-grade-suggestions-{{ u.id }}" value="{{ u.teacher_profile.grade if u.role=='enseignant' and u.teacher_profile else u.grade or '' }}" placeholder="Saisir le grade">

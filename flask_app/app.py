@@ -13,7 +13,7 @@ from models import (
     db, User, Section, Department, SchoolClass, Subject, Teacher, Parent, Student,
     Course, Grade, Attendance, Sanction, Reward, Room, Equipment, Reservation,
     ScheduleEntry, Message, Announcement, Notification, MaintenanceRequest,
-    Availability, ActivityLog, BulletinApproval, ClassCouncilDecision, CouncilDecisionCriterion, OrientationAssignment, ROLES, ROLE_LABELS,
+    Availability, ActivityLog, BulletinApproval, ClassCouncilDecision, CouncilDecisionCriterion, OrientationAssignment, PedagogicalAnimator, ROLES, ROLE_LABELS,
 )
 from utils import (
     login_required, roles_required, notify, student_average, subject_averages,
@@ -189,6 +189,9 @@ with app.app_context():
         if "school_fees_paid" not in {col["name"] for col in inspect(db.engine).get_columns("student")}:
             with db.engine.begin() as connection:
                 connection.execute(text("ALTER TABLE student ADD COLUMN school_fees_paid BOOLEAN NOT NULL DEFAULT FALSE" if db.engine.dialect.name == "mysql" else "ALTER TABLE student ADD COLUMN school_fees_paid BOOLEAN NOT NULL DEFAULT 0"))
+        if "pedagogical_teacher_id" not in {col["name"] for col in inspect(db.engine).get_columns("user")}:
+            with db.engine.begin() as connection:
+                connection.execute(text("ALTER TABLE `user` ADD COLUMN pedagogical_teacher_id INTEGER NULL" if db.engine.dialect.name == "mysql" else "ALTER TABLE user ADD COLUMN pedagogical_teacher_id INTEGER NULL"))
     except Exception:
         app.logger.exception("Impossible d'appliquer les migrations additives")
     if os.getenv("LTT_BOOTSTRAP_MODE", "founder") == "demo":
@@ -623,6 +626,12 @@ def dashboard():
                                 school_summary=school_summary,
                                 is_founder_setup=User.query.count() == 1 and stats["students"] == 0,
                                 dashboard_filters=dashboard_filters)
+
+    if role == "animateur_pedagogique":
+        teacher = user.pedagogical_teacher
+        assignments = (PedagogicalAnimator.query.filter_by(teacher_id=teacher.id)
+                       .order_by(PedagogicalAnimator.division).all()) if teacher else []
+        return render_template("dashboard_animateur_pedagogique.html", teacher=teacher, assignments=assignments)
 
     if role in ("censeur", "chef_orientation"):
         from utils import user_scoped_class_ids, user_scoped_department_ids
