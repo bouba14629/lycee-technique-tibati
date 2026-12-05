@@ -94,6 +94,7 @@
 
       {% if current_user and current_user.role == 'animateur_pedagogique' %}
       <div class="sidebar-section-title">Pédagogie</div>
+      <a class="sidebar-link {{ 'active' if request.endpoint in ['censeur_indicators','censeur_indicators_export'] }}" href="{{ url_for('censeur_indicators') }}"><i class="bi bi-bar-chart-line-fill"></i> Indicateurs pédagogiques</a>
       <div class="text-muted mt-2" style="font-size:10.5px; padding:0 12px;">Compte rattaché à un enseignant enregistré par le Proviseur.</div>
       {% endif %}
 

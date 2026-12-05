@@ -631,7 +631,21 @@ def dashboard():
         teacher = user.pedagogical_teacher
         assignments = (PedagogicalAnimator.query.filter_by(teacher_id=teacher.id)
                        .order_by(PedagogicalAnimator.division).all()) if teacher else []
-        return render_template("dashboard_animateur_pedagogique.html", teacher=teacher, assignments=assignments)
+        subject_ids = sorted({subject.id for assignment in assignments for subject in assignment.subjects})
+        scoped_courses = (Course.query.filter(Course.subject_id.in_(subject_ids or [-1])).all()
+                          if teacher else [])
+        class_ids = sorted({course.class_id for course in scoped_courses})
+        stats = {
+            "students": Student.query.filter(Student.class_id.in_(class_ids)).count() if class_ids else 0,
+            "classes": len(class_ids),
+            "subjects": len(subject_ids),
+            "courses": len(scoped_courses),
+        }
+        from utils import dashboard_rates
+        rates = dashboard_rates(class_ids, subject_ids)
+        return render_template("dashboard_animateur_pedagogique.html", teacher=teacher, assignments=assignments,
+                               stats=stats, rates=rates, dashboard_filters={"class_ids": class_ids,
+                                                                              "subject_ids": subject_ids})
 
     if role in ("censeur", "chef_orientation"):
         from utils import user_scoped_class_ids, user_scoped_department_ids

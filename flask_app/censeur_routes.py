@@ -214,6 +214,20 @@ def _censeur_animator_scope(user):
     return (animator_accounts, subjects_query.order_by(db.func.lower(Subject.name), Subject.id).all())
 
 
+def _animator_indicator_scope(user):
+    """Retourne les divisions et matières strictement affectées à un Animateur."""
+    teacher = user.pedagogical_teacher
+    if not teacher:
+        return None, [], set()
+    assignments = (PedagogicalAnimator.query
+                   .filter(PedagogicalAnimator.teacher_id == teacher.id)
+                   .options(selectinload(PedagogicalAnimator.subjects))
+                   .order_by(db.func.lower(PedagogicalAnimator.division), PedagogicalAnimator.id).all())
+    divisions = sorted({assignment.division for assignment in assignments}, key=str.casefold)
+    subject_ids = {subject.id for assignment in assignments for subject in assignment.subjects}
+    return teacher, divisions, subject_ids
+
+
 def _censeur_animator_or_404(animator_id, user):
     animator = PedagogicalAnimator.query.get_or_404(animator_id)
     if user.section_id and animator.section_id != user.section_id:
@@ -2201,9 +2215,14 @@ def _gender_course_metrics_bulk(courses, term):
 
 def _compute_indicators(user, term, department_id=None, class_ids=None, subject_ids=None, course_id=None, date_from=None, date_to=None, division_name=None):
     from models import TeacherIndicator, Teacher, Course, Subject, CustomIndicatorType, CustomIndicatorValue
+    if user.role == "animateur_pedagogique":
+        division_name = None
     scoped_dept_ids = user_scoped_department_ids(user) if user.role in ("censeur", "chef_orientation", "chef_travaux") else None
     division_subject_ids = None
     teachers_q = Teacher.query
+    if user.role == "animateur_pedagogique":
+        _, _, animator_subject_ids = _animator_indicator_scope(user)
+        division_subject_ids = sorted(animator_subject_ids)
     if user.role == "conseiller_orientation" and getattr(user, "teacher_profile", None):
         teachers_q = teachers_q.filter(Teacher.id == user.teacher_profile.id)
     if scoped_dept_ids is not None:
@@ -2228,9 +2247,7 @@ def _compute_indicators(user, term, department_id=None, class_ids=None, subject_
         if user.section_id:
             animator_assignments_q = animator_assignments_q.filter(PedagogicalAnimator.section_id == user.section_id)
         animator_assignments = animator_assignments_q.options(selectinload(PedagogicalAnimator.subjects)).all()
-        animator_teacher_ids = [assignment.teacher_id for assignment in animator_assignments]
         division_subject_ids = sorted({subject.id for assignment in animator_assignments for subject in assignment.subjects})
-        teachers_q = teachers_q.filter(Teacher.id.in_(animator_teacher_ids))
     teachers = teachers_q.options(joinedload(Teacher.user)).all()
     if user.role == "chef_orientation":
         # Les saisies des conseillers sont centralisées exclusivement ici.
@@ -2340,10 +2357,11 @@ def _compute_indicators(user, term, department_id=None, class_ids=None, subject_
 
 
 @app.route("/censeur/indicateurs")
-@roles_required("censeur", "chef_orientation", "chef_travaux", "censeur_crm", "chef_crm", "conseiller_orientation", "directeur")
+@roles_required("censeur", "chef_orientation", "chef_travaux", "censeur_crm", "chef_crm", "conseiller_orientation", "directeur", "animateur_pedagogique")
 def censeur_indicators():
     user = User.query.get(session["user_id"])
     crm_mode = user.role in ("censeur_crm", "chef_crm")
+    animator_teacher, animator_divisions, animator_subject_ids = _animator_indicator_scope(user) if user.role == "animateur_pedagogique" else (None, [], None)
     term = request.args.get("term", TERMS[0])
     view = request.args.get("view", "cours")
     sequence = request.args.get("sequence", type=int)
@@ -2394,6 +2412,10 @@ def censeur_indicators():
         classes_q = classes_q.filter(SchoolClass.id.in_(scoped_class_ids))
     if department_id:
         classes_q = classes_q.filter(SchoolClass.department_id == department_id)
+    if user.role == "animateur_pedagogique":
+        classes_q = (classes_q.join(Course, Course.class_id == SchoolClass.id)
+                     .filter(Course.subject_id.in_(animator_subject_ids or [-1]))
+                     .distinct())
     scoped_classes = sort_classes_by_level(classes_q.all())
     if any(item_id not in {item.id for item in scoped_classes} for item_id in class_ids):
         abort(403)
@@ -2417,6 +2439,9 @@ def censeur_indicators():
     if division_subject_ids is not None:
         available_subjects = [item for item in available_subjects if item.id in division_subject_ids]
         subject_ids = [item_id for item_id in subject_ids if item_id in division_subject_ids]
+    if user.role == "animateur_pedagogique":
+        available_subjects = [item for item in available_subjects if item.id in animator_subject_ids]
+        subject_ids = [item_id for item_id in subject_ids if item_id in animator_subject_ids]
     orientation_mode = user.role in ("conseiller_orientation", "chef_orientation")
     if orientation_mode:
         available_subjects = [item for item in available_subjects if (item.name or "").strip().casefold() == "orientation scolaire"]
@@ -2441,6 +2466,8 @@ def censeur_indicators():
         courses_q = courses_q.filter(Course.subject_id.in_(subject_ids))
     if division_subject_ids is not None:
         courses_q = courses_q.filter(Course.subject_id.in_(division_subject_ids))
+    if user.role == "animateur_pedagogique":
+        courses_q = courses_q.filter(Course.subject_id.in_(animator_subject_ids or [-1]))
     if course_id:
         courses_q = courses_q.filter(Course.id == course_id)
     scoped_courses = courses_q.order_by(SchoolClass.name).all()
@@ -2461,6 +2488,8 @@ def censeur_indicators():
         assessments_q = assessments_q.filter(SchoolClass.department_id == department_id)
     if class_ids:
         assessments_q = assessments_q.filter(Course.class_id.in_(class_ids))
+    if user.role == "animateur_pedagogique":
+        assessments_q = assessments_q.filter(Course.subject_id.in_(animator_subject_ids or [-1]))
     if subject_ids:
         assessments_q = assessments_q.filter(Course.subject_id.in_(subject_ids))
     if course_id:
@@ -2508,6 +2537,8 @@ def censeur_indicators():
         available_assessments_q = available_assessments_q.filter(SchoolClass.department_id == department_id)
     if class_ids:
         available_assessments_q = available_assessments_q.filter(Course.class_id.in_(class_ids))
+    if user.role == "animateur_pedagogique":
+        available_assessments_q = available_assessments_q.filter(Course.subject_id.in_(animator_subject_ids or [-1]))
     if subject_ids:
         available_assessments_q = available_assessments_q.filter(Course.subject_id.in_(subject_ids))
     if course_id:
@@ -2551,7 +2582,7 @@ def censeur_indicators():
 
 
 @app.route("/censeur/indicateurs/export.xlsx")
-@roles_required("censeur", "chef_orientation", "chef_travaux", "censeur_crm", "chef_crm", "conseiller_orientation", "directeur")
+@roles_required("censeur", "chef_orientation", "chef_travaux", "censeur_crm", "chef_crm", "conseiller_orientation", "directeur", "animateur_pedagogique")
 def censeur_indicators_export():
     from flask import send_file
     from excel_utils import indicators_workbook
@@ -2574,6 +2605,10 @@ def censeur_indicators_export():
     subject_ids = list(dict.fromkeys(request.args.getlist("subject_ids", type=int)))
     division_name = request.args.get("division_name", "").strip()
     course_id = request.args.get("course_id", type=int)
+    if user.role == "animateur_pedagogique":
+        division_name = ""
+        animator_teacher, _, animator_subject_ids = _animator_indicator_scope(user)
+        subject_ids = [item_id for item_id in subject_ids if item_id in animator_subject_ids]
     scoped_dept_ids = user_scoped_department_ids(user) if user.role in ("censeur", "chef_orientation", "chef_travaux") else None
     if department_id:
         department = Department.query.get_or_404(department_id)
