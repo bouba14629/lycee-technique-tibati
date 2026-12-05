@@ -8,7 +8,7 @@ from app import app, db
 from models import (
     SchoolClass, Course, Room, ScheduleEntry, Attendance, Sanction, Student, Department, Section, Subject, Teacher, User,
     Grade, PlannedAssessment, BulletinApproval, BulletinWorkAppreciation, OrientationAssignment,
-    TeacherIndicator, CustomIndicatorValue,
+    TeacherIndicator, CustomIndicatorValue, PedagogicalAnimator,
 )
 from utils import (roles_required, check_schedule_conflict, DAYS, general_average, subject_averages,
                     OFFICIAL_PERIODS, build_official_grid, filled_official_slots, user_scoped_class_ids, user_scoped_department_ids, TERMS,
@@ -196,6 +196,112 @@ def censeur_teacher_service():
     return render_template("censeur_teacher_service.html", services=services,
                            days=DAYS[:5], periods=OFFICIAL_PERIODS,
                            school_year=get_current_school_year())
+
+
+def _censeur_animator_scope(user):
+    """Retourne les enseignants et matières visibles par le Censeur connecté."""
+    teachers_query = Teacher.query.join(User).filter(User.role == "enseignant")
+    subjects_query = Subject.query.join(Department)
+    if user.section_id:
+        teachers_query = teachers_query.filter(Teacher.department.has(section_id=user.section_id))
+        subjects_query = subjects_query.filter(Department.section_id == user.section_id)
+    return (teachers_query.order_by(db.func.lower(User.full_name)).all(),
+            subjects_query.order_by(db.func.lower(Subject.name), Subject.id).all())
+
+
+def _censeur_animator_or_404(animator_id, user):
+    animator = PedagogicalAnimator.query.get_or_404(animator_id)
+    if user.section_id and animator.section_id != user.section_id:
+        abort(403)
+    return animator
+
+
+@app.route("/censeur/animateurs-pedagogiques", methods=["GET", "POST"])
+@roles_required("censeur")
+def censeur_pedagogical_animators():
+    user = User.query.get(session["user_id"])
+    teachers, subjects = _censeur_animator_scope(user)
+    teacher_ids = {teacher.id for teacher in teachers}
+    subject_ids = {subject.id for subject in subjects}
+    if request.method == "POST":
+        division = request.form.get("division", "").strip()
+        teacher_id = request.form.get("teacher_id", type=int)
+        selected_subject_ids = {int(value) for value in request.form.getlist("subject_ids") if value.isdigit()}
+        if not division or teacher_id not in teacher_ids:
+            flash("Sélectionnez un enseignant et renseignez la Division Pédagogique.", "warning")
+        elif not selected_subject_ids or not selected_subject_ids.issubset(subject_ids):
+            flash("Sélectionnez au moins une matière valide.", "warning")
+        else:
+            animator = PedagogicalAnimator(division=division, teacher_id=teacher_id, section_id=user.section_id)
+            animator.subjects = [subject for subject in subjects if subject.id in selected_subject_ids]
+            db.session.add(animator)
+            db.session.commit()
+            flash("Animateur pédagogique ajouté avec succès.", "success")
+            return redirect(url_for("censeur_pedagogical_animators"))
+    animators_query = PedagogicalAnimator.query.order_by(db.func.lower(PedagogicalAnimator.division), PedagogicalAnimator.id)
+    if user.section_id:
+        animators_query = animators_query.filter_by(section_id=user.section_id)
+    return render_template("censeur_pedagogical_animators.html", teachers=teachers, subjects=subjects,
+                           animators=animators_query.all())
+
+
+@app.route("/censeur/animateurs-pedagogiques/<int:animator_id>/modifier", methods=["POST"])
+@roles_required("censeur")
+def censeur_pedagogical_animator_edit(animator_id):
+    user = User.query.get(session["user_id"])
+    animator = _censeur_animator_or_404(animator_id, user)
+    teachers, _ = _censeur_animator_scope(user)
+    teacher_id = request.form.get("teacher_id", type=int)
+    division = request.form.get("division", "").strip()
+    if not division or teacher_id not in {teacher.id for teacher in teachers}:
+        flash("La division et l’enseignant sélectionné sont obligatoires.", "warning")
+    else:
+        animator.division = division
+        animator.teacher_id = teacher_id
+        db.session.commit()
+        flash("Animateur pédagogique modifié.", "success")
+    return redirect(url_for("censeur_pedagogical_animators"))
+
+
+@app.route("/censeur/animateurs-pedagogiques/<int:animator_id>/supprimer", methods=["POST"])
+@roles_required("censeur")
+def censeur_pedagogical_animator_delete(animator_id):
+    user = User.query.get(session["user_id"])
+    animator = _censeur_animator_or_404(animator_id, user)
+    db.session.delete(animator)
+    db.session.commit()
+    flash("Animateur pédagogique supprimé.", "info")
+    return redirect(url_for("censeur_pedagogical_animators"))
+
+
+@app.route("/censeur/animateurs-pedagogiques/<int:animator_id>/matieres/<int:subject_id>/ajouter", methods=["POST"])
+@roles_required("censeur")
+def censeur_pedagogical_subject_add(animator_id, subject_id):
+    user = User.query.get(session["user_id"])
+    animator = _censeur_animator_or_404(animator_id, user)
+    _, subjects = _censeur_animator_scope(user)
+    subject = next((item for item in subjects if item.id == subject_id), None)
+    if subject is None:
+        abort(403)
+    if subject not in animator.subjects:
+        animator.subjects.append(subject)
+        db.session.commit()
+        flash("Matière ajoutée à la division pédagogique.", "success")
+    return redirect(url_for("censeur_pedagogical_animators"))
+
+
+@app.route("/censeur/animateurs-pedagogiques/<int:animator_id>/matieres/<int:subject_id>/supprimer", methods=["POST"])
+@roles_required("censeur")
+def censeur_pedagogical_subject_delete(animator_id, subject_id):
+    user = User.query.get(session["user_id"])
+    animator = _censeur_animator_or_404(animator_id, user)
+    subject = next((item for item in animator.subjects if item.id == subject_id), None)
+    if subject is None:
+        abort(404)
+    animator.subjects.remove(subject)
+    db.session.commit()
+    flash("Matière retirée de la division pédagogique.", "info")
+    return redirect(url_for("censeur_pedagogical_animators"))
 
 
 @app.route("/censeur/emplois-du-temps", methods=["GET", "POST"])

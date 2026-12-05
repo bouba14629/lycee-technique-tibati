@@ -171,6 +171,26 @@ class Teacher(db.Model):
     courses = db.relationship("Course", backref="teacher")
 
 
+pedagogical_animator_subject = db.Table(
+    "pedagogical_animator_subject",
+    db.Column("animator_id", db.Integer, db.ForeignKey("pedagogical_animator.id"), primary_key=True),
+    db.Column("subject_id", db.Integer, db.ForeignKey("subject.id"), primary_key=True),
+)
+
+
+class PedagogicalAnimator(db.Model):
+    """Animateur pédagogique désigné par un Censeur pour une division."""
+    id = db.Column(db.Integer, primary_key=True)
+    division = db.Column(db.String(120), nullable=False)
+    teacher_id = db.Column(db.Integer, db.ForeignKey("teacher.id"), nullable=False)
+    section_id = db.Column(db.Integer, db.ForeignKey("section.id"))
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    teacher = db.relationship("Teacher", backref=db.backref("pedagogical_assignments", cascade="all, delete-orphan"))
+    section = db.relationship("Section", backref=db.backref("pedagogical_animators", cascade="all, delete-orphan"))
+    subjects = db.relationship("Subject", secondary=pedagogical_animator_subject,
+                               order_by="Subject.name")
+
+
 class TeacherIndicator(db.Model):
     """Indicateurs pédagogiques trimestriels renseignés par l'enseignant lui-même
     (couverture des heures, des programmes, des travaux pratiques) — alimente la synthèse

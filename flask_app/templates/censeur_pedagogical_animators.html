@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Animateurs Pédagogiques{% endblock %}
+{% block page_title %}Animateurs Pédagogiques{% endblock %}
+{% block page_subtitle %}Affectation des enseignants aux divisions pédagogiques et à leurs matières{% endblock %}
+
+{% block content %}
+<div class="card-ltt mb-4">
+  <div class="section-title">
+    <h2><i class="bi bi-person-plus-fill me-1" style="color:var(--gold-500);"></i> Ajouter Un Animateur Pédagogique</h2>
+  </div>
+  <form method="post" class="row g-3">
+    <div class="col-lg-4">
+      <label class="form-label fw-semibold" for="teacher_id">Enseignant</label>
+      <select class="form-select" id="teacher_id" name="teacher_id" required>
+        <option value="">Sélectionner un enseignant</option>
+        {% for teacher in teachers %}
+        <option value="{{ teacher.id }}">{{ teacher.user.formal_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-lg-4">
+      <label class="form-label fw-semibold" for="division">Division Pédagogique</label>
+      <input class="form-control" id="division" name="division" maxlength="120" placeholder="Ex. Division des enseignements professionnels" required>
+    </div>
+    <div class="col-12">
+      <label class="form-label fw-semibold">Matières</label>
+      <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-2" style="max-height:300px; overflow-y:auto;">
+        {% for subject in subjects %}
+        <div class="col">
+          <label class="border rounded p-2 d-flex align-items-start gap-2 h-100">
+            <input class="form-check-input mt-1" type="checkbox" name="subject_ids" value="{{ subject.id }}">
+            <span>{{ subject.name }}{% if subject.school_class %} <small class="text-muted">({{ subject.school_class.name }})</small>{% endif %}</span>
+          </label>
+        </div>
+        {% else %}
+        <div class="col-12 text-muted">Aucune matière enregistrée.</div>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="col-12">
+      <button class="btn-ltt-navy" type="submit"><i class="bi bi-plus-circle"></i> Ajouter</button>
+    </div>
+  </form>
+</div>
+
+<div class="card-ltt">
+  <div class="section-title">
+    <h2><i class="bi bi-diagram-3-fill me-1" style="color:var(--gold-500);"></i> Divisions Pédagogiques</h2>
+    <span class="badge-ltt badge-info">{{ animators|length }} division(s)</span>
+  </div>
+  {% for animator in animators %}
+  <div class="border rounded p-3 mb-3">
+    <div class="row g-3 align-items-end">
+      <div class="col-lg-5">
+        <form method="post" action="{{ url_for('censeur_pedagogical_animator_edit', animator_id=animator.id) }}" class="row g-2">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Division Pédagogique</label>
+            <input class="form-control form-control-sm" name="division" value="{{ animator.division }}" maxlength="120" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Animateur Pédagogique</label>
+            <select class="form-select form-select-sm" name="teacher_id" required>
+              {% for teacher in teachers %}
+              <option value="{{ teacher.id }}" {{ 'selected' if teacher.id == animator.teacher_id }}>{{ teacher.user.formal_name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-12 d-flex gap-2">
+            <button class="btn btn-sm btn-outline-primary" type="submit"><i class="bi bi-pencil-square"></i> Modifier</button>
+        </form>
+            <form method="post" action="{{ url_for('censeur_pedagogical_animator_delete', animator_id=animator.id) }}" onsubmit="return confirm('Supprimer cette division pédagogique et ses matières ?');">
+              <button class="btn btn-sm btn-outline-danger" type="submit"><i class="bi bi-trash"></i> Supprimer</button>
+            </form>
+          </div>
+      </div>
+      <div class="col-lg-7">
+        <div class="small fw-semibold mb-2">Liste des matières</div>
+        <div class="d-flex flex-wrap gap-2 mb-2">
+          {% for subject in animator.subjects %}
+          <span class="badge bg-light text-dark border d-inline-flex align-items-center gap-1">
+            {{ subject.name }}
+            <form method="post" action="{{ url_for('censeur_pedagogical_subject_delete', animator_id=animator.id, subject_id=subject.id) }}" class="d-inline">
+              <button class="btn btn-link btn-sm p-0 text-danger" type="submit" title="Supprimer cette matière" aria-label="Supprimer {{ subject.name }}"><i class="bi bi-x-circle"></i></button>
+            </form>
+          </span>
+          {% else %}<span class="text-muted">Aucune matière affectée.</span>{% endfor %}
+        </div>
+        <form method="post" action="{{ url_for('censeur_pedagogical_subject_add', animator_id=animator.id, subject_id=0) }}" class="d-flex gap-2" data-subject-add-form>
+          <select class="form-select form-select-sm" data-subject-selector aria-label="Matière à ajouter">
+            <option value="">Ajouter une matière…</option>
+            {% for subject in subjects if subject not in animator.subjects %}
+            <option value="{{ subject.id }}">{{ subject.name }}{% if subject.school_class %} — {{ subject.school_class.name }}{% endif %}</option>
+            {% endfor %}
+          </select>
+          <button class="btn btn-sm btn-outline-success" type="submit"><i class="bi bi-plus-circle"></i> Ajouter</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="text-muted py-3">Aucune division pédagogique n’a encore été ajoutée.</div>
+  {% endfor %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.querySelectorAll('[data-subject-add-form]').forEach(form => {
+  form.addEventListener('submit', event => {
+    const selector = form.querySelector('[data-subject-selector]');
+    if (!selector.value) { event.preventDefault(); return; }
+    form.action = form.action.replace(/\/0$/, '/' + selector.value);
+  });
+});
+</script>
+{% endblock %}
