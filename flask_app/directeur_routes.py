@@ -231,7 +231,10 @@ def dir_users():
     search = request.args.get("q", "").strip()
     q = User.query
     if role_filter:
-        q = q.filter_by(role=role_filter)
+        if role_filter == "enseignant" and session.get("role") == "censeur":
+            q = q.filter(User.role.in_(("enseignant", "animateur_pedagogique")))
+        else:
+            q = q.filter_by(role=role_filter)
     if search:
         like = f"%{search}%"
         q = q.filter(db.or_(User.full_name.ilike(like), User.username.ilike(like), User.email.ilike(like)))

@@ -42,16 +42,21 @@ with app.app_context():
     db.session.flush()
     course_a = Course(subject_id=subject_a.id, teacher_id=teacher_a.id, class_id=school_class.id)
     course_b = Course(subject_id=subject_b.id, teacher_id=teacher_b.id, class_id=school_class.id)
-    db.session.add_all([course_a, course_b])
+    course_a_other_subject = Course(subject_id=subject_b.id, teacher_id=teacher_a.id, class_id=school_class.id)
+    db.session.add_all([course_a, course_b, course_a_other_subject])
     db.session.flush()
     db.session.add_all([
         ScheduleEntry(course_id=course_a.id, day="Lundi", start_time="07:30", end_time="09:30", published=True),
         ScheduleEntry(course_id=course_b.id, day="Mardi", start_time="07:30", end_time="09:30", published=True),
+        ScheduleEntry(course_id=course_a_other_subject.id, day="Mercredi", start_time="07:30", end_time="09:30", published=True),
         TeacherIndicator(teacher_id=teacher_a.id, course_id=course_a.id, term="Trimestre 1", hours_due=2, hours_done=2),
         TeacherIndicator(teacher_id=teacher_b.id, course_id=course_b.id, term="Trimestre 1", hours_due=2, hours_done=1),
+        TeacherIndicator(teacher_id=teacher_a.id, course_id=course_a_other_subject.id, term="Trimestre 1", hours_due=4, hours_done=4),
     ])
     animator_a = PedagogicalAnimator(division="Division A", teacher_id=teacher_a.id, section_id=section.id)
     animator_b = PedagogicalAnimator(division="Division B", teacher_id=teacher_b.id, section_id=section.id)
+    animator_a.subjects = [subject_a]
+    animator_b.subjects = [subject_b]
     db.session.add_all([animator_a, animator_b])
     db.session.commit()
 
@@ -65,6 +70,7 @@ with app.app_context():
         assert filtered.status_code == 200
         assert b"enseignant.division.a" in filtered.data
         assert b"enseignant.division.b" not in filtered.data
+        assert "Mathématiques".encode() not in filtered.data
         assert b'name="division_name"' in filtered.data
         assert b'onchange="this.form.submit()"' in filtered.data
         exported = client.get("/censeur/indicateurs/export.xlsx?term=Trimestre+1&division_name=Division+A")

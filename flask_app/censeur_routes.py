@@ -2202,6 +2202,7 @@ def _gender_course_metrics_bulk(courses, term):
 def _compute_indicators(user, term, department_id=None, class_ids=None, subject_ids=None, course_id=None, date_from=None, date_to=None, division_name=None):
     from models import TeacherIndicator, Teacher, Course, Subject, CustomIndicatorType, CustomIndicatorValue
     scoped_dept_ids = user_scoped_department_ids(user) if user.role in ("censeur", "chef_orientation", "chef_travaux") else None
+    division_subject_ids = None
     teachers_q = Teacher.query
     if user.role == "conseiller_orientation" and getattr(user, "teacher_profile", None):
         teachers_q = teachers_q.filter(Teacher.id == user.teacher_profile.id)
@@ -2221,11 +2222,14 @@ def _compute_indicators(user, term, department_id=None, class_ids=None, subject_
         else:
             teachers_q = teachers_q.filter(Teacher.department_id.in_(scoped_dept_ids))
     if division_name:
-        animator_teacher_ids = db.session.query(PedagogicalAnimator.teacher_id).filter(
+        animator_assignments_q = PedagogicalAnimator.query.filter(
             PedagogicalAnimator.division == division_name
         )
         if user.section_id:
-            animator_teacher_ids = animator_teacher_ids.filter(PedagogicalAnimator.section_id == user.section_id)
+            animator_assignments_q = animator_assignments_q.filter(PedagogicalAnimator.section_id == user.section_id)
+        animator_assignments = animator_assignments_q.options(selectinload(PedagogicalAnimator.subjects)).all()
+        animator_teacher_ids = [assignment.teacher_id for assignment in animator_assignments]
+        division_subject_ids = sorted({subject.id for assignment in animator_assignments for subject in assignment.subjects})
         teachers_q = teachers_q.filter(Teacher.id.in_(animator_teacher_ids))
     teachers = teachers_q.options(joinedload(Teacher.user)).all()
     if user.role == "chef_orientation":
@@ -2256,6 +2260,8 @@ def _compute_indicators(user, term, department_id=None, class_ids=None, subject_
         courses_q = courses_q.filter(Course.class_id.in_(class_ids))
     if courses_q is not None and subject_ids:
         courses_q = courses_q.filter(Course.subject_id.in_(subject_ids))
+    if courses_q is not None and division_subject_ids is not None:
+        courses_q = courses_q.filter(Course.subject_id.in_(division_subject_ids))
     if courses_q is not None and course_id:
         courses_q = courses_q.filter(Course.id == course_id)
     courses = (courses_q.options(
@@ -2373,6 +2379,14 @@ def censeur_indicators():
     available_divisions = [item[0] for item in divisions_q.order_by(db.func.lower(PedagogicalAnimator.division)).all()]
     if division_name and division_name not in available_divisions:
         division_name = None
+    division_subject_ids = None
+    if division_name:
+        division_assignments_q = PedagogicalAnimator.query.filter(PedagogicalAnimator.division == division_name)
+        if user.section_id:
+            division_assignments_q = division_assignments_q.filter(PedagogicalAnimator.section_id == user.section_id)
+        division_subject_ids = {subject.id for assignment in division_assignments_q.options(
+            selectinload(PedagogicalAnimator.subjects)
+        ).all() for subject in assignment.subjects}
     if department_id and department_id not in {item.id for item in available_departments}:
         abort(403)
     classes_q = SchoolClass.query.join(Department).order_by(Department.name, SchoolClass.level)
@@ -2400,6 +2414,9 @@ def censeur_indicators():
         available_subjects = [item for item in available_subjects if any(
             token in (item.name or "").casefold() for token in ("informatique", "bureautique", "cgao")
         )]
+    if division_subject_ids is not None:
+        available_subjects = [item for item in available_subjects if item.id in division_subject_ids]
+        subject_ids = [item_id for item_id in subject_ids if item_id in division_subject_ids]
     orientation_mode = user.role in ("conseiller_orientation", "chef_orientation")
     if orientation_mode:
         available_subjects = [item for item in available_subjects if (item.name or "").strip().casefold() == "orientation scolaire"]
@@ -2422,6 +2439,8 @@ def censeur_indicators():
         courses_q = courses_q.filter(Course.subject_id.in_(allowed_subject_ids))
     elif subject_ids:
         courses_q = courses_q.filter(Course.subject_id.in_(subject_ids))
+    if division_subject_ids is not None:
+        courses_q = courses_q.filter(Course.subject_id.in_(division_subject_ids))
     if course_id:
         courses_q = courses_q.filter(Course.id == course_id)
     scoped_courses = courses_q.order_by(SchoolClass.name).all()

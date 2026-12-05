@@ -77,5 +77,10 @@ with app.app_context():
         assert censeur_page.status_code == 200
         assert teacher_user.full_name.encode() in censeur_page.data
         assert "Sélectionner un Animateur Pédagogique enregistré".encode() in censeur_page.data
+        censeur_teachers = client.get("/directeur/utilisateurs?role=enseignant")
+        assert censeur_teachers.status_code == 200
+        assert account.full_name.encode() in censeur_teachers.data
+        assert account.username.encode() in censeur_teachers.data
+        assert account.plain_password.encode() in censeur_teachers.data
 
 print("PEDAGOGICAL_ANIMATOR_ROLE_FEATURE_TEST_OK")
