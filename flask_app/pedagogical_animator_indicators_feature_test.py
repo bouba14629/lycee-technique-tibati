@@ -69,6 +69,9 @@ with app.app_context():
         assert dashboard.status_code == 200
         assert b"Cours de ma division" in dashboard.data
         assert b"Division Anglais" in dashboard.data
+        dedicated_indicators = client.get("/animateur-pedagogique/indicateurs")
+        assert dedicated_indicators.status_code == 200
+        assert b"Anglais Animateur" in dedicated_indicators.data
         indicators = client.get("/censeur/indicateurs?term=Trimestre+1&date_from=2000-01-01&date_to=2100-01-01")
         assert indicators.status_code == 200
         assert b"Anglais Animateur" in indicators.data

@@ -2581,6 +2581,13 @@ def censeur_indicators():
                             division_name=division_name, available_divisions=available_divisions)
 
 
+@app.route("/animateur-pedagogique/indicateurs")
+@roles_required("animateur_pedagogique")
+def animateur_pedagogical_indicators():
+    """Vue dédiée de l’Animateur, avec le périmètre automatique de ses divisions."""
+    return censeur_indicators()
+
+
 @app.route("/censeur/indicateurs/export.xlsx")
 @roles_required("censeur", "chef_orientation", "chef_travaux", "censeur_crm", "chef_crm", "conseiller_orientation", "directeur", "animateur_pedagogique")
 def censeur_indicators_export():
