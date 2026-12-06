@@ -2414,8 +2414,7 @@ def censeur_indicators():
         classes_q = classes_q.filter(SchoolClass.department_id == department_id)
     if user.role == "animateur_pedagogique":
         classes_q = (classes_q.join(Course, Course.class_id == SchoolClass.id)
-                     .filter(Course.subject_id.in_(animator_subject_ids or [-1]))
-                     .distinct())
+                     .filter(Course.subject_id.in_(animator_subject_ids or [-1])))
     scoped_classes = sort_classes_by_level(classes_q.all())
     if any(item_id not in {item.id for item in scoped_classes} for item_id in class_ids):
         abort(403)
