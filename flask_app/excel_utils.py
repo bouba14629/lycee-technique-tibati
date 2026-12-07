@@ -867,3 +867,44 @@ def tuition_students_workbook(students, filters=None):
     wb.save(wb_io)
     wb_io.seek(0)
     return wb_io
+
+
+def student_ranking_workbook(rows, term, division_name, school_year):
+    """Construit l'export Excel du classement des élèves."""
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Classement des élèves"
+    headers = ["N°", "Rang", "Nom et prénom", "Matricule", "Classe", "Division pédagogique", "Moyenne /20"]
+    widths = [8, 10, 34, 18, 26, 30, 15]
+    for index, width in enumerate(widths, start=1):
+        ws.column_dimensions[get_column_letter(index)].width = width
+    _header(ws, 1, len(headers), "LYCÉE TECHNIQUE DE TIBATI — CLASSEMENT DES ÉLÈVES")
+    ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=len(headers))
+    subtitle = ws.cell(row=2, column=1, value=f"{term} — {division_name or 'Toutes les divisions pédagogiques'} — Année scolaire {school_year}")
+    subtitle.font = Font(italic=True, size=10)
+    subtitle.alignment = Alignment(horizontal="center")
+    for column, header in enumerate(headers, start=1):
+        cell = ws.cell(row=4, column=column, value=header)
+        cell.font = Font(bold=True, color="FFFFFF")
+        cell.fill = PatternFill("solid", fgColor=NAVY)
+        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        cell.border = BORDER
+    for row_number, item in enumerate(rows, start=5):
+        values = [row_number - 4, item["rank_label"], item["student"].full_name,
+                  item["student"].matricule, item["school_class"].name,
+                  item.get("division_name") or "Toutes les divisions", item["average"]]
+        for column, value in enumerate(values, start=1):
+            cell = ws.cell(row=row_number, column=column, value=value)
+            cell.border = BORDER
+            cell.alignment = Alignment(horizontal="center" if column in (1, 2, 7) else "left", vertical="center")
+            if column == 7:
+                cell.number_format = "0.00"
+                cell.font = Font(bold=True, color=NAVY)
+    if not rows:
+        ws.merge_cells(start_row=5, start_column=1, end_row=5, end_column=len(headers))
+        ws.cell(row=5, column=1, value="Aucun élève avec une note enregistrée pour les filtres sélectionnés.").alignment = Alignment(horizontal="center")
+    ws.freeze_panes = "A5"
+    wb_io = BytesIO()
+    wb.save(wb_io)
+    wb_io.seek(0)
+    return wb_io

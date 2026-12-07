@@ -26,15 +26,17 @@ def main():
             teacher_user.set_password("Test#2026")
             teacher = Teacher(user=teacher_user, department=industrial_department)
             entrepreneurship = Subject(name="Entrepreneuriat", coefficient=1, department=industrial_department)
+            social_life = Subject(name="Vie Sociale", coefficient=1, department=industrial_department)
             marketing = Subject(name="Marketing", coefficient=1, department=stt_department)
             db.session.add_all([stt, industrial, stt_department, industrial_department, stt_class, industrial_class,
-                                censeur_stt, censeur_ind, teacher_user, teacher, entrepreneurship, marketing])
+                                censeur_stt, censeur_ind, teacher_user, teacher, entrepreneurship, social_life, marketing])
             db.session.flush()
             entrepreneurship_course = Course(subject=entrepreneurship, teacher=teacher, school_class=stt_class)
+            social_life_course = Course(subject=social_life, teacher=teacher, school_class=stt_class)
             marketing_course = Course(subject=marketing, teacher=teacher, school_class=industrial_class)
-            db.session.add_all([entrepreneurship_course, marketing_course])
+            db.session.add_all([entrepreneurship_course, social_life_course, marketing_course])
             db.session.flush()
-            for course in (entrepreneurship_course, marketing_course):
+            for course in (entrepreneurship_course, social_life_course, marketing_course):
                 db.session.add(ScheduleEntry(course=course, day="Lundi", start_time="07:30", end_time="08:20", published=True))
                 db.session.add(TeacherIndicator(teacher=teacher, course=course, term="Trimestre 1", hours_due=10, hours_done=8))
             db.session.commit()
@@ -45,6 +47,7 @@ def main():
                 stt_page = client.get("/censeur/indicateurs?term=Trimestre+1")
                 assert stt_page.status_code == 200
                 assert b"Entrepreneuriat" in stt_page.data
+                assert b"Vie Sociale" in stt_page.data
                 assert b"STT-1" in stt_page.data and b"IND-1" not in stt_page.data
                 stt_subjects = client.get("/censeur/indicateurs?term=Trimestre+1&subject_ids=" + str(entrepreneurship.id))
                 assert stt_subjects.status_code == 200

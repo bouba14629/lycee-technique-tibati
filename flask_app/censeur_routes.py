@@ -119,7 +119,8 @@ def _cross_section_subject_condition(user):
     if user.section and (user.section.code or "").strip().casefold() == "stt":
         return or_(Subject.name.ilike("%gso%"),
                    Subject.name.ilike("%marketing%"),
-                   Subject.name.ilike("%entrepreneuriat%"))
+                   Subject.name.ilike("%entrepreneuriat%"),
+                   Subject.name.ilike("%vie sociale%"))
     return or_(Subject.name.ilike("%gso%"), Subject.name.ilike("%marketing%"))
 
 
@@ -3229,3 +3230,120 @@ def censeur_grade_report_edit(course_id, student_id):
         db.session.commit()
         flash(f"{changed} note(s) mises à jour par le Censeur.", "success")
     return redirect(url_for("censeur_grade_reports", class_id=course.class_id, term=term))
+
+
+# Classement des élèves du Censeur
+
+def _student_ranking_divisions(user):
+    query = PedagogicalAnimator.query.with_entities(PedagogicalAnimator.division).filter(
+        PedagogicalAnimator.division.isnot(None), PedagogicalAnimator.division != ""
+    )
+    if user.section_id:
+        query = query.filter(PedagogicalAnimator.section_id == user.section_id)
+    values = query.order_by(db.func.lower(PedagogicalAnimator.division)).all()
+    return list(dict.fromkeys(value for (value,) in values))
+
+
+def _student_ranking_rows(user, term, division_name=""):
+    class_ids = list(user_scoped_class_ids(user) or [])
+    if not class_ids:
+        return []
+    students = (Student.query.filter(Student.class_id.in_(class_ids))
+                .options(joinedload(Student.school_class).joinedload(SchoolClass.department))
+                .order_by(Student.last_name, Student.first_name).all())
+    student_ids = [student.id for student in students]
+    if not student_ids:
+        return []
+
+    courses_query = (Course.query.join(Subject, Course.subject_id == Subject.id)
+                     .filter(Course.class_id.in_(class_ids)))
+    if division_name:
+        assignments_query = PedagogicalAnimator.query.filter(PedagogicalAnimator.division == division_name)
+        if user.section_id:
+            assignments_query = assignments_query.filter(PedagogicalAnimator.section_id == user.section_id)
+        assignments = assignments_query.options(selectinload(PedagogicalAnimator.subjects)).all()
+        selected_subject_ids = {subject.id for assignment in assignments for subject in assignment.subjects}
+        if not selected_subject_ids:
+            return []
+        courses_query = courses_query.filter(Course.subject_id.in_(selected_subject_ids))
+    courses = courses_query.options(joinedload(Course.subject)).all()
+    courses_by_id = {course.id: course for course in courses}
+    if not courses_by_id:
+        return []
+
+    grades = Grade.query.filter(Grade.student_id.in_(student_ids), Grade.term == term).all()
+    course_values = {}
+    for grade in grades:
+        if grade.course_id not in courses_by_id or not grade.max_value:
+            continue
+        course_values.setdefault((grade.student_id, grade.course_id), []).append(
+            grade.value / grade.max_value * 20
+        )
+
+    averages = {}
+    for student in students:
+        weighted_points = 0.0
+        total_coefficients = 0.0
+        for course in courses:
+            values = course_values.get((student.id, course.id))
+            if not values:
+                continue
+            coefficient = course.subject.coefficient or 0
+            if coefficient <= 0:
+                continue
+            weighted_points += (sum(values) / len(values)) * coefficient
+            total_coefficients += coefficient
+        if total_coefficients:
+            averages[student.id] = round(weighted_points / total_coefficients, 2)
+
+    ordered = sorted(
+        (student for student in students if student.id in averages),
+        key=lambda student: (-averages[student.id], (student.last_name or "").casefold(),
+                             (student.first_name or "").casefold(), student.id),
+    )
+    rows = []
+    for index, student in enumerate(ordered, start=1):
+        rank_label = (f"1{'ère' if (student.sex or '').casefold() in {'f', 'féminin'} else 'er'}"
+                      if index == 1 else f"{index}e")
+        rows.append({"student": student, "school_class": student.school_class,
+                     "average": averages[student.id], "rank": index, "rank_label": rank_label,
+                     "division_name": division_name})
+    return rows
+
+
+@app.route("/censeur/classement-eleves")
+@roles_required("censeur")
+def censeur_student_ranking():
+    user = User.query.get(session["user_id"])
+    term = request.args.get("term", TERMS[0])
+    if term not in TERMS:
+        term = TERMS[0]
+    available_divisions = _student_ranking_divisions(user)
+    division_name = request.args.get("division_name", "").strip()
+    if division_name not in available_divisions:
+        division_name = ""
+    rows = _student_ranking_rows(user, term, division_name)
+    return render_template("censeur_student_ranking.html", rows=rows, term=term, terms=TERMS,
+                           division_name=division_name, available_divisions=available_divisions,
+                           school_year=get_current_school_year())
+
+
+@app.route("/censeur/classement-eleves/export.xlsx")
+@roles_required("censeur")
+def censeur_student_ranking_export():
+    from flask import send_file
+    from excel_utils import student_ranking_workbook
+    user = User.query.get(session["user_id"])
+    term = request.args.get("term", TERMS[0])
+    if term not in TERMS:
+        term = TERMS[0]
+    available_divisions = _student_ranking_divisions(user)
+    division_name = request.args.get("division_name", "").strip()
+    if division_name not in available_divisions:
+        division_name = ""
+    rows = _student_ranking_rows(user, term, division_name)
+    workbook = student_ranking_workbook(rows, term, division_name, get_current_school_year())
+    suffix = f"_{division_name}" if division_name else ""
+    filename = f"Classement_eleves_{term}{suffix}.xlsx".replace(" ", "_")
+    return send_file(workbook, mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                     as_attachment=True, download_name=filename)

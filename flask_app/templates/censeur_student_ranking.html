@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Classement des élèves{% endblock %}
+{% block page_title %}Classement des élèves{% endblock %}
+{% block page_subtitle %}Classement décroissant selon la moyenne des notes enregistrées{% endblock %}
+{% block content %}
+<div class="card-ltt">
+  <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap mb-3 no-print">
+    <form method="GET" class="d-flex gap-2 flex-wrap">
+      <select name="term" class="form-select" onchange="this.form.submit()" aria-label="Trimestre">
+        {% for item in terms %}<option value="{{ item }}" {{ 'selected' if term == item }}>{{ item }}</option>{% endfor %}
+      </select>
+      <select name="division_name" class="form-select" onchange="this.form.submit()" aria-label="Division pédagogique">
+        <option value="">— Toutes les divisions pédagogiques —</option>
+        {% for division in available_divisions %}<option value="{{ division }}" {{ 'selected' if division_name == division }}>{{ division }}</option>{% endfor %}
+      </select>
+    </form>
+    <div class="d-flex gap-2">
+      <a class="btn-ltt-gold" href="{{ url_for('censeur_student_ranking_export', term=term, division_name=division_name) }}"><i class="bi bi-file-earmark-excel-fill"></i> Exporter sur Excel</a>
+    </div>
+  </div>
+  <div class="text-center border-bottom pb-3 mb-3">
+    <h4 class="mb-1">LYCÉE TECHNIQUE DE TIBATI</h4>
+    <div class="text-muted">Classement des élèves — {{ term }} — {{ division_name or 'Toutes les divisions pédagogiques' }} — Année scolaire {{ school_year }}</div>
+  </div>
+  <div class="alert alert-info py-2" style="font-size:12px;"><i class="bi bi-info-circle-fill"></i> Les élèves sont classés par moyenne décroissante. La moyenne affichée est calculée à partir des notes du trimestre sélectionné et des coefficients des matières retenues.</div>
+  <div class="table-responsive">
+    <table class="table-ltt">
+      <thead><tr><th>N°</th><th>Rang</th><th>Nom et prénom</th><th>Matricule</th><th>Classe</th><th>Division pédagogique</th><th>Moyenne /20</th></tr></thead>
+      <tbody>
+      {% for item in rows %}
+        <tr><td>{{ loop.index }}</td><td class="fw-bold">{{ item.rank_label }}</td><td class="fw-semibold">{{ item.student.full_name }}</td><td><code>{{ item.student.matricule }}</code></td><td>{{ item.school_class.name }}</td><td>{{ item.division_name or 'Toutes les divisions' }}</td><td class="fw-bold">{{ '%.2f'|format(item.average) }}</td></tr>
+      {% else %}
+        <tr><td colspan="7" class="text-center text-muted py-4">Aucun élève avec une note enregistrée pour les filtres sélectionnés.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
