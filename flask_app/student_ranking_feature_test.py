@@ -70,6 +70,8 @@ with app.app_context():
         page = client.get("/censeur/classement-eleves?term=Trimestre+1")
         assert page.status_code == 200
         assert page.data.index(b"Alice Zed") < page.data.index(b"Bob Alpha")
+        assert b"14.00" in page.data and b"13.00" in page.data
+        assert b"16.00" not in page.data and b"10.00" not in page.data
         assert b"Division A" in page.data and b"Division B" in page.data
         filtered = client.get("/censeur/classement-eleves?term=Trimestre+1&division_name=Division+A")
         assert filtered.status_code == 200

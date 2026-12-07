@@ -3266,6 +3266,10 @@ def _student_ranking_rows(user, term, division_name=""):
         courses_query = courses_query.filter(Course.class_id.in_(class_ids))
     if user.role == "censeur" and user.section_id is None:
         courses_query = _general_censeur_subject_filter(courses_query)
+    elif user.role == "censeur" and user.section_id:
+        courses_query = courses_query.filter(Subject.category.in_(
+            ("Enseignements Professionnels Théoriques", "Enseignements Professionnels Pratiques")
+        ))
     if division_name:
         assignments_query = PedagogicalAnimator.query.filter(PedagogicalAnimator.division == division_name)
         if user.section_id:
