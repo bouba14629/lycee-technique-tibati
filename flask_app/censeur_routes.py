@@ -215,11 +215,9 @@ def censeur_teacher_service():
 
 
 def _censeur_animator_scope(user):
-    """Retourne les comptes Animateur Pédagogique et matières visibles par le Censeur."""
+    """Retourne les comptes autorisés et toutes les matières de l'établissement."""
     animator_accounts_query = User.query.filter(User.role == "animateur_pedagogique", User.active.is_(True))
     subjects_query = Subject.query.join(Department)
-    if user.section_id:
-        subjects_query = subjects_query.filter(Department.section_id == user.section_id)
     animator_accounts = animator_accounts_query.order_by(db.func.lower(User.full_name)).all()
     if user.section_id:
         animator_accounts = [account for account in animator_accounts

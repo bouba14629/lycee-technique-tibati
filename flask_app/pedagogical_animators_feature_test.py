@@ -27,6 +27,11 @@ with app.app_context():
     department = Department(name="Filière Animateurs", code="FA", section_id=section.id)
     db.session.add(department)
     db.session.flush()
+    other_section = Section(name="Autre Section", code="AS")
+    other_department = Department(name="Autre Filière", code="AF", section=other_section)
+    db.session.add(other_section)
+    db.session.add(other_department)
+    db.session.flush()
     censeur = make_user("censeur.animateurs", "censeur", section.id)
     teacher_user = make_user("enseignant.animateur", "enseignant")
     other_teacher_user = make_user("enseignant.animateur2", "enseignant")
@@ -43,9 +48,10 @@ with app.app_context():
     first = Subject(name="Anglais", coefficient=1, department_id=department.id)
     second = Subject(name="Mathématiques", coefficient=2, department_id=department.id)
     third = Subject(name="Physique", coefficient=2, department_id=department.id)
-    db.session.add_all([first, second, third])
+    establishment_subject = Subject(name="Matière Autre Section", coefficient=1, department_id=other_department.id)
+    db.session.add_all([first, second, third, establishment_subject])
     db.session.commit()
-    first_id, second_id, third_id = first.id, second.id, third.id
+    first_id, second_id, third_id, establishment_subject_id = first.id, second.id, third.id, establishment_subject.id
 
     with app.test_client() as client:
         login = client.post("/login", data={"username": "censeur.animateurs", "password": "Test#2026"})
@@ -55,15 +61,16 @@ with app.app_context():
         assert page.status_code == 200
         assert b"Ajouter Un Animateur P\xc3\xa9dagogique" in page.data
         assert page.data.index(b"Anglais") < page.data.index(b"Math") < page.data.index(b"Physique")
+        assert b"Mati\xc3\xa8re Autre Section" in page.data
 
         added = client.post("/censeur/animateurs-pedagogiques", data={
             "division": "Division des sciences",
             "teacher_id": str(animator_account.id),
-            "subject_ids": [str(first_id), str(second_id)],
+            "subject_ids": [str(first_id), str(second_id), str(establishment_subject_id)],
         }, follow_redirects=True)
         assert added.status_code == 200
         animator = PedagogicalAnimator.query.one()
-        assert {subject.id for subject in animator.subjects} == {first_id, second_id}
+        assert {subject.id for subject in animator.subjects} == {first_id, second_id, establishment_subject_id}
         assert b"Division des sciences" in added.data
 
         edited = client.post(f"/censeur/animateurs-pedagogiques/{animator.id}/modifier", data={
