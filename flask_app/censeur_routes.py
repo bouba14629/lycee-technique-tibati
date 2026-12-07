@@ -302,6 +302,24 @@ def censeur_pedagogical_animator_edit(animator_id):
     return redirect(url_for("censeur_pedagogical_animators"))
 
 
+@app.route("/censeur/animateurs-pedagogiques/<int:animator_id>/matieres/modifier", methods=["POST"])
+@roles_required("censeur")
+def censeur_pedagogical_animator_subjects_edit(animator_id):
+    """Remplace les matières affectées à une division pédagogique."""
+    user = User.query.get(session["user_id"])
+    animator = _censeur_animator_or_404(animator_id, user)
+    _, subjects = _censeur_animator_scope(user)
+    subject_ids = {int(value) for value in request.form.getlist("subject_ids") if value.isdigit()}
+    allowed_subject_ids = {subject.id for subject in subjects}
+    if not subject_ids or not subject_ids.issubset(allowed_subject_ids):
+        flash("Sélectionnez au moins une matière valide.", "warning")
+    else:
+        animator.subjects = [subject for subject in subjects if subject.id in subject_ids]
+        db.session.commit()
+        flash("Les matières de la Division Pédagogique ont été remplacées.", "success")
+    return redirect(url_for("censeur_pedagogical_animators"))
+
+
 @app.route("/censeur/animateurs-pedagogiques/<int:animator_id>/supprimer", methods=["POST"])
 @roles_required("censeur")
 def censeur_pedagogical_animator_delete(animator_id):

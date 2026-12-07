@@ -68,10 +68,38 @@
           <div class="col-12 d-flex gap-2">
             <button class="btn btn-sm btn-outline-primary" type="submit"><i class="bi bi-pencil-square"></i> Modifier</button>
         </form>
+            <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#editSubjects{{ animator.id }}" aria-expanded="false" aria-controls="editSubjects{{ animator.id }}"><i class="bi bi-list-check"></i> Modifier les matières</button>
             <form method="post" action="{{ url_for('censeur_pedagogical_animator_delete', animator_id=animator.id) }}" onsubmit="return confirm('Supprimer cette division pédagogique et ses matières ?');">
               <button class="btn btn-sm btn-outline-danger" type="submit"><i class="bi bi-trash"></i> Supprimer</button>
             </form>
           </div>
+      </div>
+    </div>
+    <div class="collapse mt-3" id="editSubjects{{ animator.id }}">
+      <div class="border rounded p-3 bg-light-subtle">
+        <div class="mb-3">
+          <div class="small text-muted">Animateur Pédagogique</div>
+          <div class="fw-semibold">{{ animator.teacher.user.formal_name }}</div>
+          <div class="small text-muted mt-1">Division Pédagogique</div>
+          <div class="fw-semibold">{{ animator.division }}</div>
+        </div>
+        <form method="post" action="{{ url_for('censeur_pedagogical_animator_subjects_edit', animator_id=animator.id) }}">
+          <label class="form-label small fw-semibold">Matières sélectionnées pour cette Division Pédagogique</label>
+          <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-2" style="max-height:300px; overflow-y:auto;">
+            {% for subject in subjects %}
+            <div class="col">
+              <label class="border rounded p-2 d-flex align-items-start gap-2 h-100">
+                <input class="form-check-input mt-1" type="checkbox" name="subject_ids" value="{{ subject.id }}" {{ 'checked' if subject in animator.subjects }}>
+                <span>{{ subject.name }}{% if subject.school_class %} <small class="text-muted">({{ subject.school_class.name }})</small>{% endif %}</span>
+              </label>
+            </div>
+            {% else %}
+            <div class="col-12 text-muted">Aucune matière enregistrée.</div>
+            {% endfor %}
+          </div>
+          <div class="small text-muted mt-2">Les matières cochées remplaceront entièrement la sélection actuelle de cette division.</div>
+          <button class="btn btn-sm btn-ltt-navy mt-3" type="submit"><i class="bi bi-check2-circle"></i> Ajouter</button>
+        </form>
       </div>
     </div>
   </div>

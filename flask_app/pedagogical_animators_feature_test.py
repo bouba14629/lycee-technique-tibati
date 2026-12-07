@@ -73,10 +73,24 @@ with app.app_context():
         assert animator.division == "Division modifiée"
         assert animator.teacher_id == other_teacher.id
 
+        edit_page = client.get("/censeur/animateurs-pedagogiques")
+        assert edit_page.status_code == 200
+        assert b"Modifier les mati\xc3\xa8res" in edit_page.data
+        assert b"Division modifi\xc3\xa9e" in edit_page.data
+        assert other_animator_account.formal_name.encode("utf-8") in edit_page.data
+        assert f'name="subject_ids" value="{second_id}" checked'.encode() in edit_page.data
+
+        replaced = client.post(f"/censeur/animateurs-pedagogiques/{animator.id}/matieres/modifier", data={
+            "subject_ids": [str(third_id)],
+        }, follow_redirects=True)
+        assert replaced.status_code == 200
+        assert b"Les mati\xc3\xa8res de la Division P\xc3\xa9dagogique ont \xc3\xa9t\xc3\xa9 remplac\xc3\xa9es." in replaced.data
+        assert {subject.id for subject in animator.subjects} == {third_id}
+
         client.post(f"/censeur/animateurs-pedagogiques/{animator.id}/matieres/{third_id}/ajouter")
         assert third_id in {subject.id for subject in animator.subjects}
-        client.post(f"/censeur/animateurs-pedagogiques/{animator.id}/matieres/{first_id}/supprimer")
-        assert first_id not in {subject.id for subject in animator.subjects}
+        client.post(f"/censeur/animateurs-pedagogiques/{animator.id}/matieres/{second_id}/ajouter")
+        assert {subject.id for subject in animator.subjects} == {third_id, second_id}
 
         deleted = client.post(f"/censeur/animateurs-pedagogiques/{animator.id}/supprimer", follow_redirects=True)
         assert deleted.status_code == 200
