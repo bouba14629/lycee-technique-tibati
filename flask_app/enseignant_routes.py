@@ -143,13 +143,18 @@ def _teacher_scheduled_classes(teacher):
     immédiatement, sans s'appuyer sur la liste des classes de l'établissement.
     """
     from models import ScheduleEntry
-    return (SchoolClass.query
-            .join(Course, Course.class_id == SchoolClass.id)
-            .join(ScheduleEntry, ScheduleEntry.course_id == Course.id)
-            .filter(Course.teacher_id == teacher.id)
-            .distinct()
-            .order_by(SchoolClass.name)
-            .all())
+    classes = (SchoolClass.query
+               .join(Course, Course.class_id == SchoolClass.id)
+               .join(ScheduleEntry, ScheduleEntry.course_id == Course.id)
+               .filter(Course.teacher_id == teacher.id)
+               .order_by(SchoolClass.name)
+               .all())
+    # Déduplication applicative pour éviter DISTINCT + ORDER BY incompatible
+    # avec certaines versions TiDB/MySQL.
+    unique_classes = {}
+    for school_class in classes:
+        unique_classes.setdefault(school_class.id, school_class)
+    return list(unique_classes.values())
 
 
 @app.route("/enseignant/emploi-du-temps/classes")

@@ -169,7 +169,7 @@ def censeur_teacher_service():
     """Grille du Service des Professeurs conforme au modèle importé, alimentée par les créneaux."""
     user = User.query.get(session["user_id"])
     scoped_class_ids = user_scoped_class_ids(user) if user.role in ("censeur", "chef_orientation") else None
-    teachers_q = Teacher.query.join(User).order_by(User.full_name)
+    teachers_q = Teacher.query.join(User, Teacher.user_id == User.id).order_by(User.full_name)
     if user.role in ("censeur", "chef_orientation") and user.section_id:
         teachers_q = teachers_q.filter(Teacher.department.has(section_id=user.section_id))
     teachers = teachers_q.all()
@@ -368,7 +368,7 @@ def censeur_schedule():
             created_orientation_profiles = True
     if created_orientation_profiles:
         db.session.commit()
-    all_teachers = Teacher.query.join(User).order_by(User.full_name).all()
+    all_teachers = Teacher.query.join(User, Teacher.user_id == User.id).order_by(User.full_name).all()
     if user.role == "chef_orientation":
         all_teachers = [teacher for teacher in all_teachers if teacher.user.role == "conseiller_orientation"]
     # Les troncs communs réunissent des classes du même niveau ; le périmètre du censeur reste appliqué.
@@ -621,7 +621,7 @@ def _teacher_schedule_context(teacher):
 @roles_required("censeur", "chef_orientation", "censeur_crm", "conseiller_orientation")
 def censeur_teacher_schedule_list():
     user = User.query.get(session["user_id"])
-    teachers_q = Teacher.query.join(User)
+    teachers_q = Teacher.query.join(User, Teacher.user_id == User.id)
     scoped_dept_ids = user_scoped_department_ids(user)
     if scoped_dept_ids is not None:
         teachers_q = teachers_q.filter(Teacher.department_id.in_(scoped_dept_ids))
@@ -693,7 +693,7 @@ def censeur_teacher_schedule_bulk_pdf():
     from pdf_utils import render_pdf
 
     user = User.query.get(session["user_id"])
-    teachers_q = Teacher.query.join(User)
+    teachers_q = Teacher.query.join(User, Teacher.user_id == User.id)
     scoped_dept_ids = user_scoped_department_ids(user)
     if scoped_dept_ids is not None:
         teachers_q = teachers_q.filter(Teacher.department_id.in_(scoped_dept_ids))
@@ -1048,7 +1048,7 @@ def censeur_global_schedule_preview():
     classes = classes_q.all()
     schedules = []
     if mode == "individuel":
-        teachers_q = Teacher.query.join(User)
+        teachers_q = Teacher.query.join(User, Teacher.user_id == User.id)
         scoped_dept_ids = user_scoped_department_ids(user)
         if scoped_dept_ids is not None:
             teachers_q = teachers_q.filter(Teacher.department_id.in_(scoped_dept_ids))
@@ -1173,7 +1173,14 @@ def _chef_travaux_practical_classes(user):
         query = query.filter(SchoolClass.id.in_(scoped_class_ids))
     if scoped_dept_ids is not None:
         query = query.filter(SchoolClass.department_id.in_(scoped_dept_ids))
-    return query.order_by(SchoolClass.name).distinct().all()
+    # TiDB/MySQL peut refuser SELECT DISTINCT avec un ORDER BY non sélectionné.
+    # Les créneaux produisent des doublons : on les retire après le tri, sans
+    # modifier les données métier ni la règle d'accessibilité.
+    classes = query.order_by(SchoolClass.name).all()
+    unique_classes = {}
+    for school_class in classes:
+        unique_classes.setdefault(school_class.id, school_class)
+    return list(unique_classes.values())
 
 
 @app.route("/chef-travaux/emplois-du-temps/classes")
@@ -2251,7 +2258,7 @@ def _compute_indicators(user, term, department_id=None, class_ids=None, subject_
     teachers = teachers_q.options(joinedload(Teacher.user)).all()
     if user.role == "chef_orientation":
         # Les saisies des conseillers sont centralisées exclusivement ici.
-        counselor_teachers = Teacher.query.join(User).filter(User.role == "conseiller_orientation").all()
+        counselor_teachers = Teacher.query.join(User, Teacher.user_id == User.id).filter(User.role == "conseiller_orientation").all()
         teachers = list({teacher.id: teacher for teacher in teachers + counselor_teachers}.values())
     teacher_ids = [t.id for t in teachers]
     orientation_mode = user.role in ("conseiller_orientation", "chef_orientation")
@@ -3070,10 +3077,14 @@ def censeur_grade_reports():
         courses_query = courses_query.join(Subject).filter(
             db.func.lower(Subject.name) != "orientation scolaire"
         )
-        available_subjects = (Subject.query.join(Course)
-                              .filter(Course.id.in_(scheduled_course_ids or [-1]))
-                              .filter(db.func.lower(Subject.name) != "orientation scolaire")
-                              .distinct().order_by(Subject.category, Subject.name).all())
+        available_subject_rows = (Subject.query.join(Course)
+                                  .filter(Course.id.in_(scheduled_course_ids or [-1]))
+                                  .filter(db.func.lower(Subject.name) != "orientation scolaire")
+                                  .order_by(Subject.category, Subject.name).all())
+        available_subjects_by_id = {}
+        for subject in available_subject_rows:
+            available_subjects_by_id.setdefault(subject.id, subject)
+        available_subjects = list(available_subjects_by_id.values())
         valid_subject_ids = {subject.id for subject in available_subjects}
         if subject_id and subject_id not in valid_subject_ids:
             abort(403)

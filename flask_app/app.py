@@ -381,8 +381,11 @@ def _dashboard_filter_context(user):
         subjects_query = Subject.query.join(Course).filter(Course.class_id.in_(subject_class_ids))
         if user.role in ("enseignant", "conseiller_orientation") and user.teacher_profile:
             subjects_query = subjects_query.filter(Course.teacher_id == user.teacher_profile.id)
-        subjects = (subjects_query
-                    .order_by(Subject.name).distinct().all())
+        subject_rows = subjects_query.order_by(Subject.name).all()
+        unique_subjects = {}
+        for subject in subject_rows:
+            unique_subjects.setdefault(subject.id, subject)
+        subjects = list(unique_subjects.values())
     else:
         subjects = []
     subject_ids = {subject.id for subject in subjects}

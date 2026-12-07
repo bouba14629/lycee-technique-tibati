@@ -1361,7 +1361,7 @@ def dir_structure():
             session.pop("last_subject_class_id", None)
     available_classes = [school_class for section in sections for department in section.departments for school_class in department.classes]
     available_levels = sorted({school_class.level for school_class in available_classes if school_class.level})
-    teachers_q = Teacher.query.join(User).order_by(User.full_name)
+    teachers_q = Teacher.query.join(User, Teacher.user_id == User.id).order_by(User.full_name)
     if scoped_dept_ids is not None:
         teachers_q = teachers_q.filter(Teacher.department_id.in_(scoped_dept_ids))
     available_teachers = teachers_q.all()
@@ -2007,7 +2007,7 @@ def dir_schedule_validate():
     teachers = []
     teacher_schedule_slots = {}
     if schedule_view == "individuel":
-        teachers_q = Teacher.query.join(User)
+        teachers_q = Teacher.query.join(User, Teacher.user_id == User.id)
         if teacher_query:
             teachers_q = teachers_q.filter(db.func.lower(User.full_name).like(f"%{teacher_query.lower()}%"))
         teachers = teachers_q.order_by(db.func.lower(User.full_name)).all()
