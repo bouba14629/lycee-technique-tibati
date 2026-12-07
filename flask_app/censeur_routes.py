@@ -3245,18 +3245,27 @@ def _student_ranking_divisions(user):
 
 
 def _student_ranking_rows(user, term, division_name=""):
-    class_ids = list(user_scoped_class_ids(user) or [])
-    if not class_ids:
-        return []
-    students = (Student.query.filter(Student.class_id.in_(class_ids))
+    scoped_class_ids = user_scoped_class_ids(user)
+    students_query = Student.query
+    if scoped_class_ids is not None:
+        class_ids = list(scoped_class_ids)
+        if not class_ids:
+            return []
+        students_query = students_query.filter(Student.class_id.in_(class_ids))
+    else:
+        class_ids = None
+    students = (students_query
                 .options(joinedload(Student.school_class).joinedload(SchoolClass.department))
                 .order_by(Student.last_name, Student.first_name).all())
     student_ids = [student.id for student in students]
     if not student_ids:
         return []
 
-    courses_query = (Course.query.join(Subject, Course.subject_id == Subject.id)
-                     .filter(Course.class_id.in_(class_ids)))
+    courses_query = Course.query.join(Subject, Course.subject_id == Subject.id)
+    if class_ids is not None:
+        courses_query = courses_query.filter(Course.class_id.in_(class_ids))
+    if user.role == "censeur" and user.section_id is None:
+        courses_query = _general_censeur_subject_filter(courses_query)
     if division_name:
         assignments_query = PedagogicalAnimator.query.filter(PedagogicalAnimator.division == division_name)
         if user.section_id:
