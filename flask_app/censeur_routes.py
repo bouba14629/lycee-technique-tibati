@@ -119,6 +119,22 @@ def _stt_cross_section_subject_filter(query):
     return query.filter(or_(Subject.name.ilike("%gso%"), Subject.name.ilike("%marketing%")))
 
 
+_GENERAL_CENSEUR_EXTRA_SUBJECT_NAMES = ("eps", "travail manuel", "travaux manuels")
+
+
+def _general_censeur_subject_filter(query):
+    """Matières communes visibles par le Censeur Enseignements Généraux.
+
+    EPS et Travail Manuel sont enregistrés comme « Enseignements Divers » dans
+    certaines installations ; leur nom complète donc le filtre de catégorie
+    sans modifier la catégorie stockée ni les données existantes.
+    """
+    return query.filter(or_(
+        Subject.category == "Enseignements Généraux",
+        db.func.lower(Subject.name).in_(_GENERAL_CENSEUR_EXTRA_SUBJECT_NAMES),
+    ))
+
+
 def _move_course_indicators(old_course_id, new_course_id, teacher_id):
     """Conserve les indicateurs quand un créneau change d'enseignant.
 
@@ -2266,6 +2282,8 @@ def _compute_indicators(user, term, department_id=None, class_ids=None, subject_
         courses_q = Course.query.join(SchoolClass).filter(Course.teacher_id.in_(teacher_ids))
         if user.role == "censeur" and scoped_dept_ids is not None:
             courses_q = courses_q.filter(SchoolClass.department_id.in_(scoped_dept_ids))
+        if user.role == "censeur" and user.section_id is None:
+            courses_q = _general_censeur_subject_filter(courses_q.join(Subject, Course.subject_id == Subject.id))
         if user.role == "chef_travaux":
             courses_q = courses_q.join(Subject, Course.subject_id == Subject.id).filter(Subject.category == "Enseignements Professionnels Pratiques")
             if scoped_dept_ids is not None:
@@ -2294,8 +2312,11 @@ def _compute_indicators(user, term, department_id=None, class_ids=None, subject_
         joinedload(Course.school_class).joinedload(SchoolClass.department),
     ).all() if courses_q is not None else [])
     if user.role == "censeur" and user.section_id is None:
-        # Censeur Enseignements Généraux : uniquement ses propres matières, quelle que soit la section
-        courses = [c for c in courses if c.subject.category == "Enseignements Généraux"]
+        # Censeur Enseignements Généraux : matières communes, quelle que soit la section.
+        courses = [c for c in courses if (
+            c.subject.category == "Enseignements Généraux"
+            or (c.subject.name or "").strip().casefold() in _GENERAL_CENSEUR_EXTRA_SUBJECT_NAMES
+        )]
     if orientation_mode:
         courses = [c for c in courses if (c.subject.name or "").strip().casefold() == "orientation scolaire"]
     elif user.role in ("directeur", "censeur", "censeur_crm"):
@@ -2433,6 +2454,8 @@ def censeur_indicators():
                                                Subject.name.ilike("%marketing%")))
         else:
             subjects_q = subjects_q.filter(Subject.department_id.in_(scoped_dept_ids))
+    if user.role == "censeur" and user.section_id is None:
+        subjects_q = _general_censeur_subject_filter(subjects_q)
     if department_id:
         subjects_q = subjects_q.filter(Subject.department_id == department_id)
     if user.role == "chef_travaux":
