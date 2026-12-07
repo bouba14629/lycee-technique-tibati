@@ -114,9 +114,18 @@ def _crm_subject_filter(query):
                            Subject.name.ilike("%cgao%")))
 
 
-def _stt_cross_section_subject_filter(query):
-    """Matières générales dont les indicateurs sont aussi visibles par le Censeur STT."""
-    return query.filter(or_(Subject.name.ilike("%gso%"), Subject.name.ilike("%marketing%")))
+def _cross_section_subject_condition(user):
+    """Construit la condition des matières transversales autorisées."""
+    if user.section and (user.section.code or "").strip().casefold() == "stt":
+        return or_(Subject.name.ilike("%gso%"),
+                   Subject.name.ilike("%marketing%"),
+                   Subject.name.ilike("%entrepreneuriat%"))
+    return or_(Subject.name.ilike("%gso%"), Subject.name.ilike("%marketing%"))
+
+
+def _cross_section_subject_filter(query, user):
+    """Ajoute les matières transversales autorisées pour la section du Censeur."""
+    return query.filter(_cross_section_subject_condition(user))
 
 
 _GENERAL_CENSEUR_EXTRA_SUBJECT_NAMES = ("eps", "travail manuel", "travaux manuels")
@@ -2268,11 +2277,11 @@ def _compute_indicators(user, term, department_id=None, class_ids=None, subject_
         if user.role == "censeur" and user.section_id:
             cross_section_teacher_ids = {
                 teacher_id for (teacher_id,) in (
-                    Course.query.join(SchoolClass, Course.class_id == SchoolClass.id)
-                    .join(Subject, Course.subject_id == Subject.id)
-                    .filter(SchoolClass.department_id.in_(scoped_dept_ids))
-                    .filter(or_(Subject.name.ilike("%gso%"), Subject.name.ilike("%marketing%")))
-                    .with_entities(Course.teacher_id).distinct().all()
+                    _cross_section_subject_filter(
+                        Course.query.join(SchoolClass, Course.class_id == SchoolClass.id)
+                        .join(Subject, Course.subject_id == Subject.id)
+                        .filter(SchoolClass.department_id.in_(scoped_dept_ids)), user
+                    ).with_entities(Course.teacher_id).distinct().all()
                 )
             }
             teachers_q = teachers_q.filter(or_(Teacher.department_id.in_(scoped_dept_ids),
@@ -2466,8 +2475,7 @@ def censeur_indicators():
     if scoped_dept_ids is not None:
         if user.role == "censeur" and user.section_id:
             subjects_q = subjects_q.filter(or_(Subject.department_id.in_(scoped_dept_ids),
-                                               Subject.name.ilike("%gso%"),
-                                               Subject.name.ilike("%marketing%")))
+                                               _cross_section_subject_condition(user)))
         else:
             subjects_q = subjects_q.filter(Subject.department_id.in_(scoped_dept_ids))
     if user.role == "censeur" and user.section_id is None:
