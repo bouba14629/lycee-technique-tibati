@@ -874,8 +874,8 @@ def student_ranking_workbook(rows, term, division_name, school_year):
     wb = Workbook()
     ws = wb.active
     ws.title = "Classement des élèves"
-    headers = ["N°", "Rang", "Nom et prénom", "Matricule", "Classe", "Division pédagogique", "Moyenne /20"]
-    widths = [8, 10, 34, 18, 26, 30, 15]
+    headers = ["N°", "Rang", "Nom et prénom", "Sexe", "Matricule", "Classe", "Division pédagogique", "Moyenne /20"]
+    widths = [8, 10, 34, 10, 18, 26, 30, 15]
     for index, width in enumerate(widths, start=1):
         ws.column_dimensions[get_column_letter(index)].width = width
     _header(ws, 1, len(headers), "LYCÉE TECHNIQUE DE TIBATI — CLASSEMENT DES ÉLÈVES")
@@ -891,13 +891,14 @@ def student_ranking_workbook(rows, term, division_name, school_year):
         cell.border = BORDER
     for row_number, item in enumerate(rows, start=5):
         values = [row_number - 4, item["rank_label"], item["student"].full_name,
-                  item["student"].matricule, item["school_class"].name,
-                  item.get("division_name") or "Toutes les divisions", item["average"]]
+                  item["student"].sex or "—", item["student"].matricule,
+                  item["school_class"].name, item.get("division_name") or "Toutes les divisions",
+                  item["average"]]
         for column, value in enumerate(values, start=1):
             cell = ws.cell(row=row_number, column=column, value=value)
             cell.border = BORDER
-            cell.alignment = Alignment(horizontal="center" if column in (1, 2, 7) else "left", vertical="center")
-            if column == 7:
+            cell.alignment = Alignment(horizontal="center" if column in (1, 2, 4, 8) else "left", vertical="center")
+            if column == 8:
                 cell.number_format = "0.00"
                 cell.font = Font(bold=True, color=NAVY)
     if not rows:

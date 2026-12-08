@@ -25,12 +25,12 @@
   <div class="alert alert-info py-2" style="font-size:12px;"><i class="bi bi-info-circle-fill"></i> Les élèves sont classés par moyenne décroissante. La moyenne affichée est calculée à partir des notes du trimestre sélectionné et des coefficients des matières retenues.</div>
   <div class="table-responsive">
     <table class="table-ltt">
-      <thead><tr><th>N°</th><th>Rang</th><th>Nom et prénom</th><th>Matricule</th><th>Classe</th><th>Division pédagogique</th><th>Moyenne /20</th></tr></thead>
+      <thead><tr><th>N°</th><th>Rang</th><th>Nom et prénom</th><th>Sexe</th><th>Matricule</th><th>Classe</th><th>Division pédagogique</th><th>Moyenne /20</th></tr></thead>
       <tbody>
       {% for item in rows %}
-        <tr><td>{{ loop.index }}</td><td class="fw-bold">{{ item.rank_label }}</td><td class="fw-semibold">{{ item.student.full_name }}</td><td><code>{{ item.student.matricule }}</code></td><td>{{ item.school_class.name }}</td><td>{{ item.division_name or 'Toutes les divisions' }}</td><td class="fw-bold">{{ '%.2f'|format(item.average) }}</td></tr>
+        <tr><td>{{ loop.index }}</td><td class="fw-bold">{{ item.rank_label }}</td><td class="fw-semibold">{{ item.student.full_name }}</td><td>{{ item.student.sex or '—' }}</td><td><code>{{ item.student.matricule }}</code></td><td>{{ item.school_class.name }}</td><td>{{ item.division_name or 'Toutes les divisions' }}</td><td class="fw-bold">{{ '%.2f'|format(item.average) }}</td></tr>
       {% else %}
-        <tr><td colspan="7" class="text-center text-muted py-4">Aucun élève avec une note enregistrée pour les filtres sélectionnés.</td></tr>
+        <tr><td colspan="8" class="text-center text-muted py-4">Aucun élève avec une note enregistrée pour les filtres sélectionnés.</td></tr>
       {% endfor %}
       </tbody>
     </table>

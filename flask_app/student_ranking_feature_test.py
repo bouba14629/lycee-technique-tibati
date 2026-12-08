@@ -1,5 +1,7 @@
 import os
 import sys
+from io import BytesIO
+from zipfile import ZipFile
 
 os.environ["DATABASE_URL"] = "sqlite:////tmp/ltt-student-ranking.sqlite"
 os.environ["LTT_ENV"] = "development"
@@ -84,10 +86,14 @@ with app.app_context():
         assert general_page.status_code == 200
         assert b"Alice Zed" in general_page.data and b"Bob Alpha" in general_page.data
         assert b"15.20" in general_page.data and b"11.20" in general_page.data
+        assert b"Sexe" in general_page.data and b">F<" in general_page.data and b">M<" in general_page.data
         general_filtered = client.get("/censeur/classement-eleves?term=Trimestre+1&division_name=Division+A")
         assert general_filtered.status_code == 200
         assert b"18.00" in general_filtered.data and b"12.00" in general_filtered.data
         general_exported = client.get("/censeur/classement-eleves/export.xlsx?term=Trimestre+1&division_name=Division+A")
         assert general_exported.status_code == 200 and general_exported.data.startswith(b"PK")
+        with ZipFile(BytesIO(general_exported.data)) as workbook_zip:
+            workbook_xml = b"".join(workbook_zip.read(name) for name in workbook_zip.namelist() if name.endswith(".xml"))
+        assert b"Sexe" in workbook_xml
 
 print("STUDENT_RANKING_FEATURE_TEST_OK")
