@@ -206,6 +206,8 @@ def censeur_teacher_service():
     if scoped_class_ids is not None:
         entries_q = entries_q.filter(Course.class_id.in_(scoped_class_ids))
     entries = entries_q.all()
+    scheduled_teacher_ids = {entry.course.teacher_id for entry in entries}
+    teachers = [teacher for teacher in teachers if teacher.id in scheduled_teacher_ids]
     by_teacher = {teacher.id: {day: [None] * len(OFFICIAL_PERIODS) for day in DAYS[:5]} for teacher in teachers}
     hours_done = {teacher.id: 0.0 for teacher in teachers}
     for entry in entries:
