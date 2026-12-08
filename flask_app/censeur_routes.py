@@ -2308,8 +2308,6 @@ def _compute_indicators(user, term, department_id=None, class_ids=None, subject_
         courses_q = Course.query.join(SchoolClass).filter(Course.teacher_id.in_(teacher_ids))
         if user.role == "censeur" and scoped_dept_ids is not None:
             courses_q = courses_q.filter(SchoolClass.department_id.in_(scoped_dept_ids))
-        if user.role == "censeur" and user.section_id is None:
-            courses_q = _general_censeur_subject_filter(courses_q.join(Subject, Course.subject_id == Subject.id))
         if user.role == "chef_travaux":
             courses_q = courses_q.join(Subject, Course.subject_id == Subject.id).filter(Subject.category == "Enseignements Professionnels Pratiques")
             if scoped_dept_ids is not None:
@@ -2337,12 +2335,6 @@ def _compute_indicators(user, term, department_id=None, class_ids=None, subject_
         joinedload(Course.subject),
         joinedload(Course.school_class).joinedload(SchoolClass.department),
     ).all() if courses_q is not None else [])
-    if user.role == "censeur" and user.section_id is None:
-        # Censeur Enseignements Généraux : matières communes, quelle que soit la section.
-        courses = [c for c in courses if (
-            c.subject.category == "Enseignements Généraux"
-            or (c.subject.name or "").strip().casefold() in _GENERAL_CENSEUR_EXTRA_SUBJECT_NAMES
-        )]
     if orientation_mode:
         courses = [c for c in courses if (c.subject.name or "").strip().casefold() == "orientation scolaire"]
     elif user.role in ("directeur", "censeur", "censeur_crm"):
@@ -2479,8 +2471,6 @@ def censeur_indicators():
                                                _cross_section_subject_condition(user)))
         else:
             subjects_q = subjects_q.filter(Subject.department_id.in_(scoped_dept_ids))
-    if user.role == "censeur" and user.section_id is None:
-        subjects_q = _general_censeur_subject_filter(subjects_q)
     if department_id:
         subjects_q = subjects_q.filter(Subject.department_id == department_id)
     if user.role == "chef_travaux":
@@ -2909,14 +2899,29 @@ def censeur_council_stats():
         sequence = None
     scoped_class_ids = user_scoped_class_ids(user) if user.role in ("censeur", "chef_orientation") else None
     scoped_dept_ids = user_scoped_department_ids(user) if user.role in ("censeur", "chef_orientation") else None
-    subject_category = "Enseignements Généraux" if (user.role == "censeur" and user.section_id is None) else None
+    subject_category = None
     department_id = request.args.get("department_id", type=int)
+    division_name = request.args.get("division_name", "").strip()
     departments_q = Department.query.order_by(Department.name)
     if scoped_dept_ids is not None:
         departments_q = departments_q.filter(Department.id.in_(scoped_dept_ids))
     available_departments = departments_q.all()
     if department_id and department_id not in {item.id for item in available_departments}:
         abort(403)
+    divisions_q = PedagogicalAnimator.query.with_entities(PedagogicalAnimator.division).distinct()
+    if user.section_id:
+        divisions_q = divisions_q.filter(PedagogicalAnimator.section_id == user.section_id)
+    available_divisions = [item[0] for item in divisions_q.order_by(db.func.lower(PedagogicalAnimator.division)).all()]
+    if division_name and division_name not in available_divisions:
+        division_name = ""
+    division_subject_ids = None
+    if division_name:
+        assignments_q = PedagogicalAnimator.query.filter(PedagogicalAnimator.division == division_name)
+        if user.section_id:
+            assignments_q = assignments_q.filter(PedagogicalAnimator.section_id == user.section_id)
+        division_subject_ids = {subject.id for assignment in assignments_q.options(
+            selectinload(PedagogicalAnimator.subjects)
+        ).all() for subject in assignment.subjects}
     classes_q = SchoolClass.query.join(Department).order_by(Department.name, SchoolClass.level)
     if scoped_class_ids is not None:
         classes_q = classes_q.filter(SchoolClass.id.in_(scoped_class_ids))
@@ -2939,6 +2944,9 @@ def censeur_council_stats():
     if class_ids:
         subjects_q = subjects_q.join(Course).filter(Course.class_id.in_(class_ids)).distinct()
     available_subjects = subjects_q.all()
+    if division_subject_ids is not None:
+        available_subjects = [item for item in available_subjects if item.id in division_subject_ids]
+        subject_ids = [item_id for item_id in subject_ids if item_id in division_subject_ids]
     if any(item_id not in {item.id for item in available_subjects} for item_id in subject_ids):
         abort(403)
     courses_q = Course.query.join(SchoolClass)
@@ -2948,6 +2956,8 @@ def censeur_council_stats():
         courses_q = courses_q.filter(SchoolClass.department_id == department_id)
     if class_ids:
         courses_q = courses_q.filter(Course.class_id.in_(class_ids))
+    if division_subject_ids is not None:
+        courses_q = courses_q.filter(Course.subject_id.in_(division_subject_ids or [-1]))
     subject_courses = courses_q.all()
     subject_class_ids = {}
     for item in subject_courses:
@@ -2961,13 +2971,15 @@ def censeur_council_stats():
             abort(403)
         class_id = selected_course.class_id
     classes = [item for item in available_classes if not class_ids or item.id in class_ids]
+    stats_subject_ids = subject_ids or (sorted(division_subject_ids) if division_subject_ids is not None else None)
     stats = council_statistics(classes, term, subject_category=subject_category, sequence=sequence,
-                               course_id=course_id, subject_ids=subject_ids)
+                               course_id=course_id, subject_ids=stats_subject_ids)
     return render_template("censeur_council_stats.html", stats=stats, term=term, terms=TERMS,
                            sequence=sequence, valid_sequences=TERM_SEQUENCES.get(term, ()),
                            class_id=class_id, class_ids=class_ids, course_id=course_id,
                            available_classes=available_classes, available_courses=available_courses,
                            department_id=department_id, available_departments=available_departments,
+                           division_name=division_name, available_divisions=available_divisions,
                            subject_ids=subject_ids, available_subjects=available_subjects,
                            subject_class_ids={key: sorted(value) for key, value in subject_class_ids.items()})
 
@@ -2984,14 +2996,29 @@ def censeur_council_stats_export():
         sequence = None
     scoped_class_ids = user_scoped_class_ids(user) if user.role in ("censeur", "chef_orientation") else None
     scoped_dept_ids = user_scoped_department_ids(user) if user.role in ("censeur", "chef_orientation") else None
-    subject_category = "Enseignements Généraux" if (user.role == "censeur" and user.section_id is None) else None
+    subject_category = None
     department_id = request.args.get("department_id", type=int)
+    division_name = request.args.get("division_name", "").strip()
     departments_q = Department.query.order_by(Department.name)
     if scoped_dept_ids is not None:
         departments_q = departments_q.filter(Department.id.in_(scoped_dept_ids))
     available_departments = departments_q.all()
     if department_id and department_id not in {item.id for item in available_departments}:
         abort(403)
+    divisions_q = PedagogicalAnimator.query.with_entities(PedagogicalAnimator.division).distinct()
+    if user.section_id:
+        divisions_q = divisions_q.filter(PedagogicalAnimator.section_id == user.section_id)
+    available_divisions = [item[0] for item in divisions_q.order_by(db.func.lower(PedagogicalAnimator.division)).all()]
+    if division_name and division_name not in available_divisions:
+        division_name = ""
+    division_subject_ids = None
+    if division_name:
+        assignments_q = PedagogicalAnimator.query.filter(PedagogicalAnimator.division == division_name)
+        if user.section_id:
+            assignments_q = assignments_q.filter(PedagogicalAnimator.section_id == user.section_id)
+        division_subject_ids = {subject.id for assignment in assignments_q.options(
+            selectinload(PedagogicalAnimator.subjects)
+        ).all() for subject in assignment.subjects}
     classes_q = SchoolClass.query.join(Department).order_by(Department.name, SchoolClass.level)
     if scoped_class_ids is not None:
         classes_q = classes_q.filter(SchoolClass.id.in_(scoped_class_ids))
@@ -3014,6 +3041,9 @@ def censeur_council_stats_export():
     if class_ids:
         subjects_q = subjects_q.join(Course).filter(Course.class_id.in_(class_ids)).distinct()
     available_subjects = subjects_q.all()
+    if division_subject_ids is not None:
+        available_subjects = [item for item in available_subjects if item.id in division_subject_ids]
+        subject_ids = [item_id for item_id in subject_ids if item_id in division_subject_ids]
     if any(item_id not in {item.id for item in available_subjects} for item_id in subject_ids):
         abort(403)
     courses_q = Course.query.join(SchoolClass)
@@ -3023,6 +3053,8 @@ def censeur_council_stats_export():
         courses_q = courses_q.filter(SchoolClass.department_id == department_id)
     if class_ids:
         courses_q = courses_q.filter(Course.class_id.in_(class_ids))
+    if division_subject_ids is not None:
+        courses_q = courses_q.filter(Course.subject_id.in_(division_subject_ids or [-1]))
     if subject_ids:
         courses_q = courses_q.filter(Course.subject_id.in_(subject_ids))
     available_courses = courses_q.all()
@@ -3032,12 +3064,15 @@ def censeur_council_stats_export():
             abort(403)
         class_id = selected_course.class_id
     classes = [item for item in available_classes if not class_ids or item.id in class_ids]
+    stats_subject_ids = subject_ids or (sorted(division_subject_ids) if division_subject_ids is not None else None)
     stats = council_statistics(classes, term, subject_category=subject_category, sequence=sequence,
-                               course_id=course_id, subject_ids=subject_ids)
+                               course_id=course_id, subject_ids=stats_subject_ids)
     wb_io = council_stats_workbook(stats, term)
     suffix = f"_sequence_{sequence}" if sequence else ""
     if department_id:
         suffix += f"_departement_{department_id}"
+    if division_name:
+        suffix += f"_division_{division_name}"
     if course_id:
         suffix += f"_cours_{course_id}"
     filename = f"LTT_fiche_statistique_{term}{suffix}.xlsx".replace(" ", "_")

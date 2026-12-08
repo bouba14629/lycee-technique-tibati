@@ -25,6 +25,10 @@
       <option value="">Tous les départements</option>
       {% for item in available_departments %}<option value="{{ item.id }}" {{ 'selected' if department_id==item.id }}>{{ item.name }}{% if item.code %} · {{ item.code }}{% endif %}</option>{% endfor %}
     </select>
+    <select name="division_name" class="form-select" style="max-width:250px;" onchange="Array.from(this.form.elements.class_ids.options).forEach(o=>o.selected=false); Array.from(this.form.elements.subject_ids.options).forEach(o=>o.selected=false); this.form.submit()" aria-label="Division pédagogique">
+      <option value="">Toutes les divisions pédagogiques</option>
+      {% for division in available_divisions %}<option value="{{ division }}" {{ 'selected' if division_name==division }}>{{ division }}</option>{% endfor %}
+    </select>
     <select name="sequence" class="form-select" style="max-width:180px;">
       <option value="">Synthèse trimestrielle</option>
       {% for seq in valid_sequences %}<option value="{{ seq }}" {{ 'selected' if sequence==seq }}>Séquence {{ seq }}</option>{% endfor %}
@@ -40,7 +44,7 @@
   </form>
   <div class="d-flex gap-2">
     <button class="btn-ltt-outline" onclick="window.print()"><i class="bi bi-eye-fill"></i> Aperçu / Imprimer</button>
-    <form method="GET" action="{{ url_for('censeur_council_stats_export') }}"><input type="hidden" name="term" value="{{ term }}"><input type="hidden" name="sequence" value="{{ sequence or '' }}"><input type="hidden" name="department_id" value="{{ department_id or '' }}">{% for item_id in class_ids %}<input type="hidden" name="class_ids" value="{{ item_id }}">{% endfor %}{% for item_id in subject_ids %}<input type="hidden" name="subject_ids" value="{{ item_id }}">{% endfor %}<button class="btn-ltt-gold"><i class="bi bi-file-earmark-excel-fill"></i> Excel</button></form>
+    <form method="GET" action="{{ url_for('censeur_council_stats_export') }}"><input type="hidden" name="term" value="{{ term }}"><input type="hidden" name="sequence" value="{{ sequence or '' }}"><input type="hidden" name="department_id" value="{{ department_id or '' }}"><input type="hidden" name="division_name" value="{{ division_name }}">{% for item_id in class_ids %}<input type="hidden" name="class_ids" value="{{ item_id }}">{% endfor %}{% for item_id in subject_ids %}<input type="hidden" name="subject_ids" value="{{ item_id }}">{% endfor %}<button class="btn-ltt-gold"><i class="bi bi-file-earmark-excel-fill"></i> Excel</button></form>
   </div>
 </div>
 <script>

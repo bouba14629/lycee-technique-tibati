@@ -43,7 +43,7 @@ def main():
                 assert page.status_code == 200
                 assert b"EPS" in page.data
                 assert b"Travail Manuel" in page.data
-                assert b"Atelier Test" not in page.data
+                assert b"Atelier Test" in page.data
                 exported = client.get("/censeur/indicateurs/export.xlsx?term=Trimestre+1")
                 assert exported.status_code == 200
                 assert exported.mimetype == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"

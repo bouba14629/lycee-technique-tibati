@@ -76,5 +76,12 @@ with app.app_context():
         exported = client.get("/censeur/indicateurs/export.xlsx?term=Trimestre+1&division_name=Division+A")
         assert exported.status_code == 200
         assert exported.data.startswith(b"PK")
+        stats = client.get("/censeur/conseil-de-classe/statistiques?term=Trimestre+1&division_name=Division+A")
+        assert stats.status_code == 200
+        assert b"Anglais" in stats.data
+        assert b"Math\xc3\xa9matiques" not in stats.data
+        stats_export = client.get("/censeur/conseil-de-classe/statistiques/export.xlsx?term=Trimestre+1&division_name=Division+A")
+        assert stats_export.status_code == 200
+        assert stats_export.data.startswith(b"PK")
 
 print("PEDAGOGICAL_DIVISION_INDICATOR_FILTER_FEATURE_TEST_OK")
