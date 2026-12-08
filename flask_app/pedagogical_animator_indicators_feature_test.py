@@ -59,7 +59,9 @@ with app.app_context():
     ])
     assignment = PedagogicalAnimator(division="Division Anglais", teacher_id=teacher.id, section_id=section.id)
     assignment.subjects = [subject_a]
-    db.session.add(assignment)
+    assignment_math = PedagogicalAnimator(division="Division Mathématiques", teacher_id=teacher.id, section_id=section.id)
+    assignment_math.subjects = [subject_b]
+    db.session.add_all([assignment, assignment_math])
     db.session.commit()
 
     with app.test_client() as client:
@@ -69,14 +71,24 @@ with app.app_context():
         assert dashboard.status_code == 200
         assert b"Cours de ma division" in dashboard.data
         assert b"Division Anglais" in dashboard.data
+        assert b"Division Math\xc3\xa9matiques" in dashboard.data
         dedicated_indicators = client.get("/animateur-pedagogique/indicateurs")
         assert dedicated_indicators.status_code == 200
         assert b"Anglais Animateur" in dedicated_indicators.data
+        assert b"Math\xc3\xa9matiques Hors Division" in dedicated_indicators.data
+        english_indicators = client.get("/animateur-pedagogique/indicateurs?division_name=Division+Anglais")
+        assert english_indicators.status_code == 200
+        assert b"Anglais Animateur" in english_indicators.data
+        assert b"Math\xc3\xa9matiques Hors Division" not in english_indicators.data
+        math_indicators = client.get("/animateur-pedagogique/indicateurs?division_name=Division+Math%C3%A9matiques")
+        assert math_indicators.status_code == 200
+        assert b"Math\xc3\xa9matiques Hors Division" in math_indicators.data
+        assert b"Anglais Animateur" not in math_indicators.data
         indicators = client.get("/censeur/indicateurs?term=Trimestre+1&date_from=2000-01-01&date_to=2100-01-01")
         assert indicators.status_code == 200
         assert b"Anglais Animateur" in indicators.data
         assert b"autre.enseignant.division" in indicators.data
-        assert b"Math\xc3\xa9matiques Hors Division" not in indicators.data
+        assert b"Math\xc3\xa9matiques Hors Division" in indicators.data
         filtered = client.get(f"/censeur/indicateurs?term=Trimestre+1&class_ids={school_class.id}")
         assert filtered.status_code == 200
         exported = client.get("/censeur/indicateurs/export.xlsx?term=Trimestre+1&date_from=2000-01-01&date_to=2100-01-01")
