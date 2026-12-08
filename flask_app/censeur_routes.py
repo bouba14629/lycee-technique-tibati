@@ -2453,6 +2453,8 @@ def censeur_indicators():
     available_divisions = [item[0] for item in divisions_q.order_by(db.func.lower(PedagogicalAnimator.division)).all()]
     if division_name and division_name not in available_divisions:
         division_name = None
+    if user.role == "animateur_pedagogique" and len(available_divisions) >= 2 and not division_name:
+        division_name = available_divisions[0]
     division_subject_ids = None
     if division_name:
         division_assignments_q = PedagogicalAnimator.query.filter(PedagogicalAnimator.division == division_name)
@@ -2688,6 +2690,8 @@ def censeur_indicators_export():
     available_divisions = {item[0] for item in divisions_q.all()}
     if division_name and division_name not in available_divisions:
         abort(403)
+    if user.role == "animateur_pedagogique" and len(available_divisions) >= 2 and not division_name:
+        division_name = sorted(available_divisions, key=str.casefold)[0]
     rows, totals, missing, custom_types = _compute_indicators(
         user, term, department_id=department_id, class_ids=class_ids, subject_ids=subject_ids, course_id=course_id,
         date_from=date_from, date_to=date_to, division_name=division_name

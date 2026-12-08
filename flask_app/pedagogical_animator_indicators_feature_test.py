@@ -75,7 +75,9 @@ with app.app_context():
         dedicated_indicators = client.get("/animateur-pedagogique/indicateurs")
         assert dedicated_indicators.status_code == 200
         assert b"Anglais Animateur" in dedicated_indicators.data
-        assert b"Math\xc3\xa9matiques Hors Division" in dedicated_indicators.data
+        assert b"Math\xc3\xa9matiques Hors Division" not in dedicated_indicators.data
+        assert b"name=\"division_name\"" in dedicated_indicators.data
+        assert b"Division Math\xc3\xa9matiques" in dedicated_indicators.data
         english_indicators = client.get("/animateur-pedagogique/indicateurs?division_name=Division+Anglais")
         assert english_indicators.status_code == 200
         assert b"Anglais Animateur" in english_indicators.data
@@ -88,7 +90,7 @@ with app.app_context():
         assert indicators.status_code == 200
         assert b"Anglais Animateur" in indicators.data
         assert b"autre.enseignant.division" in indicators.data
-        assert b"Math\xc3\xa9matiques Hors Division" in indicators.data
+        assert b"Math\xc3\xa9matiques Hors Division" not in indicators.data
         filtered = client.get(f"/censeur/indicateurs?term=Trimestre+1&class_ids={school_class.id}")
         assert filtered.status_code == 200
         exported = client.get("/censeur/indicateurs/export.xlsx?term=Trimestre+1&date_from=2000-01-01&date_to=2100-01-01")

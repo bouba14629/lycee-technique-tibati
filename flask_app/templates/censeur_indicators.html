@@ -119,7 +119,7 @@ function populateGenericIndicator(select) {
         <option value="">Tous les départements</option>
         {% for item in available_departments %}<option value="{{ item.id }}" {{ 'selected' if department_id==item.id }}>{{ item.name }}{% if item.code %} · {{ item.code }}{% endif %}</option>{% endfor %}
       </select>
-      {% if current_user.role == 'censeur' %}<select name="division_name" class="form-select" style="max-width:260px;" onchange="this.form.submit()" aria-label="Filtrer par Division Pédagogique">
+      {% if current_user.role in ['censeur', 'animateur_pedagogique'] %}<select name="division_name" class="form-select" style="max-width:260px;" onchange="this.form.submit()" aria-label="Filtrer par Division Pédagogique">
         <option value="">Toutes les divisions pédagogiques</option>
         {% for item in available_divisions %}<option value="{{ item }}" {{ 'selected' if division_name==item }}>{{ item }}</option>{% endfor %}
       </select>{% endif %}
