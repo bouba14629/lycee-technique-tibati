@@ -195,7 +195,9 @@ def censeur_teacher_service():
     """Grille du Service des Professeurs conforme au modèle importé, alimentée par les créneaux."""
     user = User.query.get(session["user_id"])
     scoped_class_ids = user_scoped_class_ids(user) if user.role in ("censeur", "chef_orientation") else None
-    teachers_q = Teacher.query.join(User, Teacher.user_id == User.id).order_by(User.full_name)
+    teachers_q = (Teacher.query.join(User, Teacher.user_id == User.id)
+                  .filter(User.role == "enseignant")
+                  .order_by(User.full_name))
     if user.role in ("censeur", "chef_orientation") and user.section_id:
         teachers_q = teachers_q.filter(Teacher.department.has(section_id=user.section_id))
     teachers = teachers_q.all()
@@ -1279,8 +1281,11 @@ def chef_travaux_teacher_service():
         entries = (ScheduleEntry.query
                    .join(Course)
                    .join(Subject, Course.subject_id == Subject.id)
+                   .join(Teacher, Course.teacher_id == Teacher.id)
+                   .join(User, Teacher.user_id == User.id)
                    .filter(Course.class_id.in_(allowed_class_ids),
                            Subject.category == "Enseignements Professionnels Pratiques",
+                           User.role == "enseignant",
                            ScheduleEntry.published.is_(True))
                    .options(joinedload(ScheduleEntry.course).joinedload(Course.subject),
                             joinedload(ScheduleEntry.course).joinedload(Course.school_class),
