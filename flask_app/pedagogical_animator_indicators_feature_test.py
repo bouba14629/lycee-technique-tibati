@@ -94,5 +94,8 @@ with app.app_context():
         exported = client.get("/censeur/indicateurs/export.xlsx?term=Trimestre+1&date_from=2000-01-01&date_to=2100-01-01")
         assert exported.status_code == 200
         assert exported.data.startswith(b"PK")
+        division_export = client.get("/censeur/indicateurs/export.xlsx?term=Trimestre+1&division_name=Division+Anglais")
+        assert division_export.status_code == 200
+        assert division_export.data.startswith(b"PK")
 
 print("PEDAGOGICAL_ANIMATOR_INDICATORS_FEATURE_TEST_OK")

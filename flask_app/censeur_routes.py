@@ -2670,8 +2670,9 @@ def censeur_indicators_export():
     subject_ids = list(dict.fromkeys(request.args.getlist("subject_ids", type=int)))
     division_name = request.args.get("division_name", "").strip()
     course_id = request.args.get("course_id", type=int)
+    animator_teacher = None
+    animator_subject_ids = None
     if user.role == "animateur_pedagogique":
-        division_name = ""
         animator_teacher, _, animator_subject_ids = _animator_indicator_scope(user)
         subject_ids = [item_id for item_id in subject_ids if item_id in animator_subject_ids]
     scoped_dept_ids = user_scoped_department_ids(user) if user.role in ("censeur", "chef_orientation", "chef_travaux") else None
@@ -2680,6 +2681,8 @@ def censeur_indicators_export():
         if scoped_dept_ids is not None and department.id not in scoped_dept_ids:
             abort(403)
     divisions_q = PedagogicalAnimator.query.with_entities(PedagogicalAnimator.division).distinct()
+    if user.role == "animateur_pedagogique" and animator_teacher:
+        divisions_q = divisions_q.filter(PedagogicalAnimator.teacher_id == animator_teacher.id)
     if user.section_id:
         divisions_q = divisions_q.filter(PedagogicalAnimator.section_id == user.section_id)
     available_divisions = {item[0] for item in divisions_q.all()}
