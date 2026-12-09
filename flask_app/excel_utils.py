@@ -474,7 +474,9 @@ def indicators_workbook(rows, totals, term, custom_types=None, include_gender=Tr
                     totals["digital_lessons_planned"], totals["digital_lessons_done"], totals["pct_digital_lessons"], totals["tp_planned"], totals["tp_done"],
                     totals["pct_tp"], totals["digital_tp_planned"], totals["digital_tp_done"], totals["pct_digital_tp"]]))
     if include_gender:
-        total_vals += ["—", "—", "—", "—", "—", "—", "—", "—", "—", "—", "—", "—"]
+        gender_counts = totals.get("gender_counts", {})
+        total_vals += [gender_counts.get("Filles", 0), gender_counts.get("Garçons", 0), gender_counts.get("Total", 0),
+                       "—", "—", "—", "—", "—", "—", "—", "—", "—"]
     total_vals += ["", "", ""] * len(custom_types)
     total_vals.append("")
     for i, v in enumerate(total_vals, start=1):

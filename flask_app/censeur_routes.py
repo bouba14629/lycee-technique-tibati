@@ -2200,8 +2200,15 @@ def _pct(a, b):
 
 
 def _gender_course_metrics(course, term):
-    """Retourne les moyennes >=10 et le taux de réussite par genre pour une matière."""
+    """Retourne l'effectif inscrit et les métriques notées par genre pour une matière."""
     buckets = {"Filles": [], "Garçons": []}
+    enrollment = {"Filles": 0, "Garçons": 0}
+    for student in course.school_class.students:
+        sex = (student.sex or "").strip().upper()
+        if sex in {"F", "FILLE", "FILLES"}:
+            enrollment["Filles"] += 1
+        elif sex in {"M", "G", "GARÇON", "GARCONS", "GARÇONS"}:
+            enrollment["Garçons"] += 1
     for student in course.school_class.students:
         grades = Grade.query.filter_by(student_id=student.id, course_id=course.id, term=term).all()
         if not grades:
@@ -2216,15 +2223,16 @@ def _gender_course_metrics(course, term):
             continue
         buckets[key].append(average)
     successful = {key: sum(value >= 10 for value in values) for key, values in buckets.items()}
-    totals = {key: len(values) for key, values in buckets.items()}
+    evaluated = {key: len(values) for key, values in buckets.items()}
     successful["Total"] = sum(successful.values())
-    totals["Total"] = sum(totals.values())
-    rates = {key: _pct(successful[key], totals[key]) for key in buckets}
-    rates["Total"] = _pct(successful["Total"], totals["Total"])
+    evaluated["Total"] = sum(evaluated.values())
+    enrollment["Total"] = sum(enrollment.values())
+    rates = {key: _pct(successful[key], evaluated[key]) for key in buckets}
+    rates["Total"] = _pct(successful["Total"], evaluated["Total"])
     averages = {key: round(sum(values) / len(values), 2) if values else None for key, values in buckets.items()}
     all_values = [value for values in buckets.values() for value in values]
     averages["Total"] = round(sum(all_values) / len(all_values), 2) if all_values else None
-    return {"counts": totals, "successful": successful, "rates": rates, "averages": averages}
+    return {"counts": enrollment, "successful": successful, "rates": rates, "averages": averages}
 
 
 def _gender_course_metrics_bulk(courses, term):
@@ -2244,10 +2252,8 @@ def _gender_course_metrics_bulk(courses, term):
     metrics = {}
     for course in courses:
         buckets = {"Filles": [], "Garçons": []}
+        enrollment = {"Filles": 0, "Garçons": 0}
         for student in students:
-            key = (course.id, student.id)
-            if key not in sums:
-                continue
             sex = (student.sex or "").strip().upper()
             if sex in {"F", "FILLE", "FILLES"}:
                 bucket = "Filles"
@@ -2255,17 +2261,22 @@ def _gender_course_metrics_bulk(courses, term):
                 bucket = "Garçons"
             else:
                 continue
+            enrollment[bucket] += 1
+            key = (course.id, student.id)
+            if key not in sums:
+                continue
             buckets[bucket].append(sums[key] / counts[key])
         successful = {key: sum(value >= 10 for value in values) for key, values in buckets.items()}
-        totals = {key: len(values) for key, values in buckets.items()}
+        evaluated = {key: len(values) for key, values in buckets.items()}
         successful["Total"] = sum(successful.values())
-        totals["Total"] = sum(totals.values())
-        rates = {key: _pct(successful[key], totals[key]) for key in buckets}
-        rates["Total"] = _pct(successful["Total"], totals["Total"])
+        evaluated["Total"] = sum(evaluated.values())
+        enrollment["Total"] = sum(enrollment.values())
+        rates = {key: _pct(successful[key], evaluated[key]) for key in buckets}
+        rates["Total"] = _pct(successful["Total"], evaluated["Total"])
         averages = {key: round(sum(values) / len(values), 2) if values else None for key, values in buckets.items()}
         all_values = [value for values in buckets.values() for value in values]
         averages["Total"] = round(sum(all_values) / len(all_values), 2) if all_values else None
-        metrics[course.id] = {"counts": totals, "successful": successful, "rates": rates, "averages": averages}
+        metrics[course.id] = {"counts": enrollment, "successful": successful, "rates": rates, "averages": averages}
     return metrics
 
 
@@ -2400,10 +2411,15 @@ def _compute_indicators(user, term, department_id=None, class_ids=None, subject_
             "custom": custom_values_by_course.get(c.id, {}),
         })
     rows.sort(key=lambda r: (r["teacher"].user.full_name, r["course"].school_class.name))
+    gender_counts = {
+        key: sum(row["gender_metrics"].get("counts", {}).get(key, 0) for row in rows)
+        for key in ("Filles", "Garçons", "Total")
+    }
     totals = {k: sum(r["ind"].__getattribute__(k) for r in rows) for k in
               ["hours_due", "hours_done", "lessons_planned", "lessons_done",
                "digital_lessons_planned", "digital_lessons_done",
                "tp_planned", "tp_done", "digital_tp_planned", "digital_tp_done"]}
+    totals["gender_counts"] = gender_counts
     totals["pct_hours"] = _pct(totals["hours_done"], totals["hours_due"])
     totals["pct_lessons"] = _pct(totals["lessons_done"], totals["lessons_planned"])
     totals["pct_digital_lessons"] = _pct(totals["digital_lessons_done"], totals["digital_lessons_planned"])

@@ -278,7 +278,8 @@ function populateGenericIndicator(select) {
         <td>{{ totals.digital_lessons_planned }}</td><td>{{ totals.digital_lessons_done }}</td><td>{{ '-' if totals.digital_lessons_planned == 0 and totals.digital_lessons_done == 0 else (totals.pct_digital_lessons if totals.pct_digital_lessons is not none else '—') ~ '%' }}</td>{% endif %}
         <td>{{ totals.tp_planned }}</td><td>{{ totals.tp_done }}</td><td>{% if orientation_mode %}{{ totals.tp_planned + totals.tp_done }}{% else %}{{ '-' if totals.tp_planned == 0 and totals.tp_done == 0 else (totals.pct_tp if totals.pct_tp is not none else '—') ~ '%' }}{% endif %}</td>
         {% if not orientation_mode %}<td>{{ totals.digital_tp_planned }}</td><td>{{ totals.digital_tp_done }}</td><td>{{ '-' if totals.digital_tp_planned == 0 and totals.digital_tp_done == 0 else (totals.pct_digital_tp if totals.pct_digital_tp is not none else '—') ~ '%' }}</td>{% endif %}
-        {% if current_user.role not in ["chef_orientation", "chef_travaux"] %}<td colspan="3">—</td>{% endif %}
+        {% if current_user.role not in ["chef_orientation", "chef_travaux"] %}<td>{{ totals.gender_counts.Filles }}</td><td>{{ totals.gender_counts.Garçons }}</td><td>{{ totals.gender_counts.Total }}</td>
+        <td colspan="9">—</td>{% endif %}
         {% for ct in custom_types %}<td colspan="3"></td>{% endfor %}
         {% if orientation_mode %}<td></td>{% endif %}
         {% if current_user.role in ['censeur', 'chef_orientation', 'conseiller_orientation'] %}<td class="no-print"></td>{% endif %}

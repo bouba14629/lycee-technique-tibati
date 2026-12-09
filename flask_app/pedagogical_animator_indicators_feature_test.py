@@ -54,7 +54,8 @@ with app.app_context():
     db.session.flush()
     student_f = Student(matricule="ANI-F-001", first_name="Fille", last_name="Test", sex="F", class_id=school_class.id)
     student_m = Student(matricule="ANI-M-001", first_name="Garçon", last_name="Test", sex="M", class_id=school_class.id)
-    db.session.add_all([student_f, student_m])
+    student_f_without_grade = Student(matricule="ANI-F-002", first_name="Fille", last_name="Sans Note", sex="F", class_id=school_class.id)
+    db.session.add_all([student_f, student_m, student_f_without_grade])
     db.session.flush()
     db.session.add_all([
         ScheduleEntry(course_id=course_a.id, day="Lundi", start_time="07:30", end_time="09:30", published=True),
@@ -102,6 +103,7 @@ with app.app_context():
         assert b"Math\xc3\xa9matiques Hors Division" not in indicators.data
         assert b"Effectif par genre" in indicators.data
         assert b"Effectif par genre" in indicators.data[:indicators.data.index(b"Moyennes \xe2\x89\xa5 10 par genre")]
+        assert b">2</td><td>1</td><td>3</td>" in indicators.data
         filtered = client.get(f"/censeur/indicateurs?term=Trimestre+1&class_ids={school_class.id}")
         assert filtered.status_code == 200
         exported = client.get("/censeur/indicateurs/export.xlsx?term=Trimestre+1&date_from=2000-01-01&date_to=2100-01-01")
@@ -118,7 +120,10 @@ with app.app_context():
                            if worksheet.cell(row=row, column=1).value == "enseignant.animateur.indicateurs"
                            and worksheet.cell(row=row, column=subject_column).value == "Anglais Animateur")
         row_values = [worksheet.cell(row=subject_row, column=index).value for index in range(1, worksheet.max_column + 1)]
-        assert row_values[effectif_start:effectif_start + 3] == [1, 1, 2], (group_headers, row_values)
+        assert row_values[effectif_start:effectif_start + 3] == [2, 1, 3], (group_headers, row_values)
+        total_row = worksheet.max_row
+        total_values = [worksheet.cell(row=total_row, column=index).value for index in range(1, worksheet.max_column + 1)]
+        assert total_values[effectif_start:effectif_start + 3] == [4, 2, 6], (total_row, total_values)
         division_export = client.get("/censeur/indicateurs/export.xlsx?term=Trimestre+1&division_name=Division+Anglais")
         assert division_export.status_code == 200
         assert division_export.data.startswith(b"PK")
