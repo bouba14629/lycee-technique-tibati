@@ -1018,7 +1018,16 @@ def students_export():
         like = f"%{search}%"
         q = q.filter(db.or_(Student.first_name.ilike(like), Student.last_name.ilike(like), Student.matricule.ilike(like)))
     students = q.order_by(db.func.lower(Student.last_name), db.func.lower(Student.first_name)).all()
-    wb_io = students_workbook(students, "LYCÉE TECHNIQUE DE TIBATI — LISTE DES ÉLÈVES")
+    class_ids = {student.class_id for student in students if student.class_id is not None}
+    class_counts = {}
+    if class_ids:
+        class_counts = dict(
+            db.session.query(Student.class_id, db.func.count(Student.id))
+            .filter(Student.class_id.in_(class_ids))
+            .group_by(Student.class_id)
+            .all()
+        )
+    wb_io = students_workbook(students, "LYCÉE TECHNIQUE DE TIBATI — LISTE DES ÉLÈVES", class_counts)
     return send_file(wb_io, mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                       as_attachment=True, download_name="LTT_eleves.xlsx")
 

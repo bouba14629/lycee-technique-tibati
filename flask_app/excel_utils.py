@@ -639,17 +639,18 @@ def teacher_presence_workbook(teacher, rows, date_from="", date_to=""):
     return output
 
 
-def students_workbook(students, title):
+def students_workbook(students, title, class_counts=None):
     wb = Workbook()
     ws = wb.active
     ws.title = "Élèves"
-    widths = [14, 24, 8, 16, 22, 24, 16, 18, 30, 24]
+    class_counts = class_counts or {}
+    widths = [14, 24, 8, 16, 22, 24, 16, 12, 18, 30, 24]
     for i, w in enumerate(widths, start=1):
         ws.column_dimensions[get_column_letter(i)].width = w
     _header(ws, 1, len(widths), title)
     r = 3
     headers = ["Matricule", "Nom complet", "Sexe", "Date naissance", "Lieu de naissance",
-               "Date et Lieu de naissance", "Classe", "Statut", "Adresse", "Parent(s)"]
+               "Date et Lieu de naissance", "Classe", "Effectif global de la classe", "Statut", "Adresse", "Parent(s)"]
     for i, h in enumerate(headers, start=1):
         c = ws.cell(row=r, column=i, value=h)
         c.font = Font(bold=True, size=9.5, color=NAVY)
@@ -661,7 +662,7 @@ def students_workbook(students, title):
         birth_place = s.birth_place or ""
         date_and_place = " — ".join(part for part in (birth_date, birth_place) if part)
         vals = [s.matricule, s.full_name, s.sex or "", birth_date, birth_place, date_and_place,
-                s.school_class.name if s.school_class else "", s.status, s.address or "",
+                s.school_class.name if s.school_class else "", class_counts.get(s.class_id, 0), s.status, s.address or "",
                 ", ".join(p.user.full_name for p in s.parents)]
         for i, v in enumerate(vals, start=1):
             c = ws.cell(row=r, column=i, value=v)

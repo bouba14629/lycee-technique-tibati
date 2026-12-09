@@ -1,5 +1,8 @@
 import os
 import sys
+from io import BytesIO
+
+from openpyxl import load_workbook
 
 os.environ["DATABASE_URL"] = "sqlite:////tmp/ltt-student-alphabetical-list.sqlite"
 os.environ["LTT_ENV"] = "development"
@@ -42,6 +45,17 @@ with app.app_context():
     assert b"Exporter vers Excel" in page.data
     assert b"PDF avec photos" not in page.data
     assert b"Imprimer la liste" not in page.data
-    assert client.get("/eleves/export.xlsx").status_code == 200
+    exported = client.get("/eleves/export.xlsx")
+    assert exported.status_code == 200
+    workbook = load_workbook(BytesIO(exported.data), read_only=True)
+    worksheet = workbook["Élèves"]
+    headers = [worksheet.cell(row=3, column=index).value for index in range(1, worksheet.max_column + 1)]
+    assert "Effectif global de la classe" in headers
+    effectif_column = headers.index("Effectif global de la classe") + 1
+    assert [worksheet.cell(row=row, column=effectif_column).value for row in range(4, 7)] == [3, 3, 3]
+    filtered_export = client.get("/eleves/export.xlsx?q=Amina")
+    filtered_workbook = load_workbook(BytesIO(filtered_export.data), read_only=True)
+    filtered_sheet = filtered_workbook["Élèves"]
+    assert filtered_sheet.cell(row=4, column=effectif_column).value == 3
 
 print("STUDENT_ALPHABETICAL_LIST_FEATURE_TEST_OK")
