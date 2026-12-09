@@ -43,7 +43,10 @@ def test_indicators_all_views_have_scroll_container_and_two_header_rows():
 def test_hours_due_options_are_available_in_teacher_and_censeur_forms():
     teacher_template = _template("teacher_indicators.html")
     assert '<select name="hours_due"' in teacher_template
-    assert "ALLOWED_HOURS_DUE = (30, 60, 90, 120, 150)" in (ROOT / "enseignant_routes.py").read_text(encoding="utf-8")
+    expected = (22, 25, 30, 44, 50, 60, 66, 75, 88, 90, 100, 110, 120, 125, 132, 150, 154, 176, 180, 190, 198, 210)
+    routes = (ROOT / "enseignant_routes.py").read_text(encoding="utf-8")
+    assert "ALLOWED_HOURS_DUE = " in routes
+    assert all(str(value) in routes for value in expected)
     assert "for value in allowed_hours_due" in teacher_template
     assert '<select name="hours_due"' in template
     assert "hours_due_options" in template

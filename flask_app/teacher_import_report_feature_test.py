@@ -17,7 +17,7 @@ report = {
     "skipped": 2,
     "errors": [
         _teacher_import_error(4, "Département", "Le département est absent ou introuvable.", "Choisissez un département existant ou indiquez son code exact."),
-        _teacher_import_error(7, "Heures dues", "La valeur n’est pas autorisée.", "Choisissez 30, 60, 90, 120 ou 150."),
+        _teacher_import_error(7, "Heures dues", "La valeur n’est pas autorisée.", "Choisissez une valeur proposée dans la liste."),
     ],
     "has_more": False,
     "generated_at": "06/09/2026 09:00",

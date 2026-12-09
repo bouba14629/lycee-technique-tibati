@@ -7,16 +7,16 @@ from utils import roles_required, notify, TERMS, TERM_SEQUENCES, OFFICIAL_PERIOD
 
 DAY_EN = {"Lundi": "MONDAY", "Mardi": "TUESDAY", "Mercredi": "WEDNESDAY", "Jeudi": "THURSDAY",
           "Vendredi": "FRIDAY", "Samedi": "SATURDAY"}
-ALLOWED_HOURS_DUE = (30, 60, 90, 120, 150)
+ALLOWED_HOURS_DUE = (22, 25, 30, 44, 50, 60, 66, 75, 88, 90, 100, 110, 120, 125, 132, 150, 154, 176, 180, 190, 198, 210)
 COUNSELOR_ALLOWED_HOURS_DUE = ALLOWED_HOURS_DUE
-LEGACY_HOURS_DUE = (22, 25, 36, 44, 50, 66, 75, 88, 100, 110, 125, 132, 154, 176)
+LEGACY_HOURS_DUE = (36,)
 ALL_ALLOWED_HOURS_DUE = frozenset(ALLOWED_HOURS_DUE + LEGACY_HOURS_DUE)
 GRADE_EDIT_WINDOW_DAYS = 5
 GRADE_ENTRY_WINDOW_DAYS = 5
 
 
 def _hours_due_allowed_for_record(value, current=None):
-    """Autorise les cinq options et la réédition inchangée d’une valeur historique."""
+    """Autorise les options proposées et la réédition inchangée d’une valeur historique."""
     return value in ALLOWED_HOURS_DUE or (current is not None and value == current)
 
 

@@ -16,7 +16,7 @@ from utils import (roles_required, check_schedule_conflict, DAYS, general_averag
                     bulletin_data, scheduled_courses_for_class, get_current_school_year, schedule_extra_hours)
 
 
-PEDAGOGICAL_HOURS_DUE_OPTIONS = (30, 60, 90, 120, 150)
+PEDAGOGICAL_HOURS_DUE_OPTIONS = (22, 25, 30, 44, 50, 60, 66, 75, 88, 90, 100, 110, 120, 125, 132, 150, 154, 176, 180, 190, 198, 210)
 
 
 def _pedagogical_hours_due_allowed(value, current=None):
@@ -2768,7 +2768,7 @@ def censeur_indicator_edit(course_id):
         current_hours_due = ind.hours_due if ind.id else None
         if not _pedagogical_hours_due_allowed(submitted_hours_due, current=current_hours_due):
             db.session.rollback()
-            flash("Les heures dues doivent être choisies parmi 30, 60, 90, 120 ou 150.", "danger")
+            flash("Les heures dues doivent être choisies parmi les valeurs proposées dans la liste.", "danger")
             return redirect(url_for("censeur_indicators", term=term))
     values = {field: request.form.get(field, 0, type=int) for field in planned_fields + done_fields}
     if user.role in ("conseiller_orientation", "chef_orientation"):

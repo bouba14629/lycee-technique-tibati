@@ -25,7 +25,7 @@ from utils import (roles_required, notify, user_scoped_department_ids, generate_
                    LEVEL_ORDER, REPEAT_IF_FAILURE_LEVELS)
 
 
-ACCOUNT_HOURS_DUE_OPTIONS = (30, 60, 90, 120, 150)
+ACCOUNT_HOURS_DUE_OPTIONS = (22, 25, 30, 44, 50, 60, 66, 75, 88, 90, 100, 110, 120, 125, 132, 150, 154, 176, 180, 190, 198, 210)
 
 
 def _account_hours_due_value(raw_value, current=None):
@@ -337,7 +337,7 @@ def dir_user_new():
                                  else request.form.get("hours_due_enseignant"))
             hours_due = _account_hours_due_value(raw_hours_due)
             if hours_due is None:
-                flash("Les heures dues doivent être choisies parmi 30, 60, 90, 120 ou 150.", "warning")
+                flash("Les heures dues doivent être choisies parmi les valeurs proposées dans la liste.", "warning")
                 return redirect(url_for("dir_user_new"))
         uname = gen_username(full_name)
         temp_pw = generate_account_password(full_name, role)
@@ -621,7 +621,7 @@ def teachers_import():
         hours_due = _account_hours_due_value(raw_hours_due)
         if hours_due is None:
             skipped += 1
-            skipped_reasons.append(f"Heures dues invalides pour {full_name} : choisissez 30, 60, 90, 120 ou 150.")
+            skipped_reasons.append(f"Heures dues invalides pour {full_name} : choisissez une valeur proposée dans la liste.")
             continue
         dept = depts_by_code.get(dept_code.lower()) or default_department
         if dept_code and not dept:
@@ -683,7 +683,7 @@ def dir_user_edit(user_id):
         current_hours_due = u.teacher_profile.hours_due if u.teacher_profile else None
         hours_due = _account_hours_due_value(request.form.get("hours_due"), current=current_hours_due)
         if hours_due is None:
-            flash("Les heures dues doivent être choisies parmi 30, 60, 90, 120 ou 150.", "warning")
+            flash("Les heures dues doivent être choisies parmi les valeurs proposées dans la liste.", "warning")
             return redirect(url_for("dir_users", role=request.form.get("role_filter", u.role)))
     if u.role == "eleve" and u.student_profile:
         first_name = request.form.get("first_name", u.student_profile.first_name).strip()

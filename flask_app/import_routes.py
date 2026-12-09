@@ -258,7 +258,7 @@ def teachers_import_v2():
             skipped += 1; errors.append(_teacher_import_error(line_number, "Email", f"L’adresse est déjà utilisée ({email}).", "Utilisez une adresse différente ou laissez la cellule vide si l’email est facultatif.")); continue
         hours_due = _account_hours_due_value(get_value(row, "heures dues", "heures"))
         if hours_due is None:
-            skipped += 1; errors.append(_teacher_import_error(line_number, "Heures dues", "La valeur n’est pas autorisée.", "Choisissez 30, 60, 90, 120 ou 150.")); continue
+            skipped += 1; errors.append(_teacher_import_error(line_number, "Heures dues", "La valeur n’est pas autorisée.", "Choisissez une valeur proposée dans la liste.")); continue
         username = gen_username(full_name)
         if User.query.filter_by(username=username).first():
             skipped += 1
