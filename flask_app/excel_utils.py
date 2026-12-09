@@ -367,7 +367,7 @@ def indicators_workbook(rows, totals, term, custom_types=None, include_gender=Tr
     else:
         widths += [8, 9, 7, 9, 9, 7] if practical_only else [8, 8, 7, 9, 8, 7, 9, 8, 7, 8, 9, 7, 9, 9, 7]
     if include_gender:
-        widths += [8, 8, 8, 10, 10, 10, 10, 10, 10]
+        widths += [8, 8, 8, 8, 8, 8, 10, 10, 10, 10, 10, 10]
     widths += [9, 9, 7] * len(custom_types) + [32]
     for i, w in enumerate(widths, start=1):
         ws.column_dimensions[get_column_letter(i)].width = w
@@ -396,10 +396,11 @@ def indicators_workbook(rows, totals, term, custom_types=None, include_gender=Tr
                    ("TP DIGITALISÉS", 17, 19)]
         col = 20
     if include_gender:
-        groups += [("MOYENNES ≥ 10 PAR GENRE", 20, 22),
-                   ("TAUX DE RÉUSSITE PAR GENRE", 23, 25),
-                   ("MOYENNE GÉNÉRALE PAR GENRE", 26, 28)]
-        col = 29
+        groups += [("EFFECTIF PAR GENRE", col, col + 2),
+                   ("MOYENNES ≥ 10 PAR GENRE", col + 3, col + 5),
+                   ("TAUX DE RÉUSSITE PAR GENRE", col + 6, col + 8),
+                   ("MOYENNE GÉNÉRALE PAR GENRE", col + 9, col + 11)]
+        col += 12
     for ct in custom_types:
         groups.append((ct.label.upper(), col, col + 2))
         col += 3
@@ -418,6 +419,7 @@ def indicators_workbook(rows, totals, term, custom_types=None, include_gender=Tr
                   "Prévus", "Réalisés", "%", "Prévus", "Réalisés", "%"]))
     if include_gender:
         headers += ["Filles", "Garçons", "Total",
+                    "Filles", "Garçons", "Total",
                     "Filles", "Garçons", "Total",
                     "Filles", "Garçons", "Total"]
     for ct in custom_types:
@@ -442,7 +444,10 @@ def indicators_workbook(rows, totals, term, custom_types=None, include_gender=Tr
                   ind.digital_lessons_planned, ind.digital_lessons_done, row["pct_digital_lessons"], ind.tp_planned, ind.tp_done,
                   row["pct_tp"], ind.digital_tp_planned, ind.digital_tp_done, row["pct_digital_tp"]]))
         if include_gender:
-            vals += [row.get("gender_metrics", {}).get("successful", {}).get("Filles"),
+            vals += [row.get("gender_metrics", {}).get("counts", {}).get("Filles"),
+                     row.get("gender_metrics", {}).get("counts", {}).get("Garçons"),
+                     row.get("gender_metrics", {}).get("counts", {}).get("Total"),
+                     row.get("gender_metrics", {}).get("successful", {}).get("Filles"),
                      row.get("gender_metrics", {}).get("successful", {}).get("Garçons"),
                      row.get("gender_metrics", {}).get("successful", {}).get("Total"),
                      row.get("gender_metrics", {}).get("rates", {}).get("Filles"),
@@ -469,7 +474,7 @@ def indicators_workbook(rows, totals, term, custom_types=None, include_gender=Tr
                     totals["digital_lessons_planned"], totals["digital_lessons_done"], totals["pct_digital_lessons"], totals["tp_planned"], totals["tp_done"],
                     totals["pct_tp"], totals["digital_tp_planned"], totals["digital_tp_done"], totals["pct_digital_tp"]]))
     if include_gender:
-        total_vals += ["—", "—", "—", "—", "—", "—", "—", "—", "—"]
+        total_vals += ["—", "—", "—", "—", "—", "—", "—", "—", "—", "—", "—", "—"]
     total_vals += ["", "", ""] * len(custom_types)
     total_vals.append("")
     for i, v in enumerate(total_vals, start=1):

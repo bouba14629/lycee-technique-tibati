@@ -210,7 +210,8 @@ function populateGenericIndicator(select) {
         <th colspan="3" class="text-center">Leçons digitalisées</th>{% endif %}
         <th colspan="3" class="text-center">{{ "Consultations par genre" if orientation_mode else "Travaux pratiques" }}</th>
         {% if not orientation_mode %}<th colspan="3" class="text-center">TP digitalisés</th>{% endif %}
-        {% if current_user.role not in ["chef_orientation", "chef_travaux"] %}<th colspan="3" class="text-center">Moyennes ≥ 10 par genre</th>
+        {% if current_user.role not in ["chef_orientation", "chef_travaux"] %}<th colspan="3" class="text-center">Effectif par genre</th>
+        <th colspan="3" class="text-center">Moyennes ≥ 10 par genre</th>
         <th colspan="3" class="text-center">Taux de réussite par genre</th>
         <th colspan="4" class="text-center">Moyenne générale par genre</th>{% endif %}
         {% for ct in custom_types %}<th colspan="3" class="text-center">{{ ct.label }}</th>{% endfor %}
@@ -241,7 +242,8 @@ function populateGenericIndicator(select) {
         <td>{{ row.ind.digital_lessons_planned }}</td><td>{{ row.ind.digital_lessons_done }}</td><td>{{ '-' if row.ind.digital_lessons_planned == 0 and row.ind.digital_lessons_done == 0 else (row.pct_digital_lessons if row.pct_digital_lessons is not none else '—') ~ '%' }}</td>{% endif %}
         <td>{{ row.ind.tp_planned }}</td><td>{{ row.ind.tp_done }}</td><td>{% if orientation_mode %}{{ row.ind.tp_planned + row.ind.tp_done }}{% else %}{{ '-' if row.ind.tp_planned == 0 and row.ind.tp_done == 0 else (row.pct_tp if row.pct_tp is not none else '—') ~ '%' }}{% endif %}</td>
         {% if not orientation_mode %}<td>{{ row.ind.digital_tp_planned }}</td><td>{{ row.ind.digital_tp_done }}</td><td>{{ '-' if row.ind.digital_tp_planned == 0 and row.ind.digital_tp_done == 0 else (row.pct_digital_tp if row.pct_digital_tp is not none else '—') ~ '%' }}</td>{% endif %}
-        {% if current_user.role not in ["chef_orientation", "chef_travaux"] %}<td>{{ row.gender_metrics.successful.Filles }}</td><td>{{ row.gender_metrics.successful.Garçons }}</td><td>{{ row.gender_metrics.successful.Total }}</td>
+        {% if current_user.role not in ["chef_orientation", "chef_travaux"] %}<td>{{ row.gender_metrics.counts.Filles }}</td><td>{{ row.gender_metrics.counts.Garçons }}</td><td>{{ row.gender_metrics.counts.Total }}</td>
+        <td>{{ row.gender_metrics.successful.Filles }}</td><td>{{ row.gender_metrics.successful.Garçons }}</td><td>{{ row.gender_metrics.successful.Total }}</td>
         <td>{{ row.gender_metrics.rates.Filles if row.gender_metrics.rates.Filles is not none else '—' }}%</td><td>{{ row.gender_metrics.rates.Garçons if row.gender_metrics.rates.Garçons is not none else '—' }}%</td><td>{{ row.gender_metrics.rates.Total if row.gender_metrics.rates.Total is not none else '—' }}%</td>
         <td>{{ row.gender_metrics.averages.Filles if row.gender_metrics.averages.Filles is not none else '—' }}</td><td>{{ row.gender_metrics.averages.Garçons if row.gender_metrics.averages.Garçons is not none else '—' }}</td><td>{{ row.gender_metrics.averages.Total if row.gender_metrics.averages.Total is not none else '—' }}</td>{% endif %}
         {% for ct in custom_types %}

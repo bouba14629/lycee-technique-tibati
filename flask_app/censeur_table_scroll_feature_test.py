@@ -33,7 +33,8 @@ def test_indicators_all_views_have_scroll_container_and_two_header_rows():
     assert "thead tr:first-child th:nth-child(2)" in template
     assert "thead tr:first-child th:nth-child(3)" in template
     assert "tbody td:nth-child(-n+3)" in template
-    for label in ("Enseignant", "Code / Classe", "Matière", "Date", "Couverture des heures", "Couverture des programmes", "Leçons digitalisées", "Travaux pratiques", "TP digitalisés", "Moyennes ≥ 10 par genre", "Taux de réussite par genre", "Moyenne générale par genre"):
+    for label in ("Enseignant", "Code / Classe", "Matière", "Date", "Couverture des heures", "Couverture des programmes", "Leçons digitalisées", "Travaux pratiques", "TP digitalisés", "Effectif par genre", "Moyennes ≥ 10 par genre", "Taux de réussite par genre", "Moyenne générale par genre"):
         assert label in template
+    assert template.index("Effectif par genre") < template.index("Moyennes ≥ 10 par genre")
     for label in ("Dues", "Faites", "Prévues", "Réalisés", "Filles", "Garçons", "Total"):
         assert label in template

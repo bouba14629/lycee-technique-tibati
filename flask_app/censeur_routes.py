@@ -2224,7 +2224,7 @@ def _gender_course_metrics(course, term):
     averages = {key: round(sum(values) / len(values), 2) if values else None for key, values in buckets.items()}
     all_values = [value for values in buckets.values() for value in values]
     averages["Total"] = round(sum(all_values) / len(all_values), 2) if all_values else None
-    return {"successful": successful, "rates": rates, "averages": averages}
+    return {"counts": totals, "successful": successful, "rates": rates, "averages": averages}
 
 
 def _gender_course_metrics_bulk(courses, term):
@@ -2265,7 +2265,7 @@ def _gender_course_metrics_bulk(courses, term):
         averages = {key: round(sum(values) / len(values), 2) if values else None for key, values in buckets.items()}
         all_values = [value for values in buckets.values() for value in values]
         averages["Total"] = round(sum(all_values) / len(all_values), 2) if all_values else None
-        metrics[course.id] = {"successful": successful, "rates": rates, "averages": averages}
+        metrics[course.id] = {"counts": totals, "successful": successful, "rates": rates, "averages": averages}
     return metrics
 
 
@@ -2396,7 +2396,7 @@ def _compute_indicators(user, term, department_id=None, class_ids=None, subject_
             "pct_digital_lessons": _pct(ind.digital_lessons_done, ind.digital_lessons_planned),
             "pct_tp": _pct(ind.tp_done, ind.tp_planned),
             "pct_digital_tp": _pct(ind.digital_tp_done, ind.digital_tp_planned),
-            "gender_metrics": gender_metrics.get(c.id, {"successful": {}, "rates": {}, "averages": {}}),
+            "gender_metrics": gender_metrics.get(c.id, {"counts": {}, "successful": {}, "rates": {}, "averages": {}}),
             "custom": custom_values_by_course.get(c.id, {}),
         })
     rows.sort(key=lambda r: (r["teacher"].user.full_name, r["course"].school_class.name))

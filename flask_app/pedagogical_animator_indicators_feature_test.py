@@ -1,5 +1,8 @@
 import os
 import sys
+from io import BytesIO
+
+from openpyxl import load_workbook
 
 os.environ["DATABASE_URL"] = "sqlite:////tmp/ltt-pedagogical-animator-indicators.sqlite"
 os.environ["LTT_ENV"] = "development"
@@ -9,8 +12,8 @@ for module_name in [name for name in list(sys.modules) if name in {"app", "model
     del sys.modules[module_name]
 
 from app import app
-from models import (Course, Department, PedagogicalAnimator, ScheduleEntry, Section, SchoolClass,
-                    Subject, Teacher, TeacherIndicator, User, db)
+from models import (Course, Department, Grade, PedagogicalAnimator, ScheduleEntry, Section, SchoolClass,
+                    Student, Subject, Teacher, TeacherIndicator, User, db)
 
 
 def make_user(username, role, section_id=None):
@@ -49,10 +52,16 @@ with app.app_context():
     course_a_other_teacher = Course(subject_id=subject_a.id, teacher_id=other_teacher.id, class_id=school_class.id)
     db.session.add_all([course_a, course_b, course_a_other_teacher])
     db.session.flush()
+    student_f = Student(matricule="ANI-F-001", first_name="Fille", last_name="Test", sex="F", class_id=school_class.id)
+    student_m = Student(matricule="ANI-M-001", first_name="Garçon", last_name="Test", sex="M", class_id=school_class.id)
+    db.session.add_all([student_f, student_m])
+    db.session.flush()
     db.session.add_all([
         ScheduleEntry(course_id=course_a.id, day="Lundi", start_time="07:30", end_time="09:30", published=True),
         ScheduleEntry(course_id=course_b.id, day="Mardi", start_time="07:30", end_time="09:30", published=True),
         ScheduleEntry(course_id=course_a_other_teacher.id, day="Mercredi", start_time="07:30", end_time="09:30", published=True),
+        Grade(student_id=student_f.id, course_id=course_a.id, term="Trimestre 1", value=12, max_value=20),
+        Grade(student_id=student_m.id, course_id=course_a.id, term="Trimestre 1", value=8, max_value=20),
         TeacherIndicator(teacher_id=teacher.id, course_id=course_a.id, term="Trimestre 1", hours_due=2, hours_done=2),
         TeacherIndicator(teacher_id=teacher.id, course_id=course_b.id, term="Trimestre 1", hours_due=4, hours_done=1),
         TeacherIndicator(teacher_id=other_teacher.id, course_id=course_a_other_teacher.id, term="Trimestre 1", hours_due=3, hours_done=3),
@@ -91,11 +100,25 @@ with app.app_context():
         assert b"Anglais Animateur" in indicators.data
         assert b"autre.enseignant.division" in indicators.data
         assert b"Math\xc3\xa9matiques Hors Division" not in indicators.data
+        assert b"Effectif par genre" in indicators.data
+        assert b"Effectif par genre" in indicators.data[:indicators.data.index(b"Moyennes \xe2\x89\xa5 10 par genre")]
         filtered = client.get(f"/censeur/indicateurs?term=Trimestre+1&class_ids={school_class.id}")
         assert filtered.status_code == 200
         exported = client.get("/censeur/indicateurs/export.xlsx?term=Trimestre+1&date_from=2000-01-01&date_to=2100-01-01")
         assert exported.status_code == 200
         assert exported.data.startswith(b"PK")
+        workbook = load_workbook(BytesIO(exported.data), read_only=True)
+        worksheet = workbook["Indicateurs"]
+        group_headers = [worksheet.cell(row=3, column=index).value for index in range(1, worksheet.max_column + 1)]
+        assert "EFFECTIF PAR GENRE" in group_headers
+        assert group_headers.index("EFFECTIF PAR GENRE") < group_headers.index("MOYENNES ≥ 10 PAR GENRE")
+        effectif_start = group_headers.index("EFFECTIF PAR GENRE")
+        subject_column = 3
+        subject_row = next(row for row in range(5, worksheet.max_row + 1)
+                           if worksheet.cell(row=row, column=1).value == "enseignant.animateur.indicateurs"
+                           and worksheet.cell(row=row, column=subject_column).value == "Anglais Animateur")
+        row_values = [worksheet.cell(row=subject_row, column=index).value for index in range(1, worksheet.max_column + 1)]
+        assert row_values[effectif_start:effectif_start + 3] == [1, 1, 2], (group_headers, row_values)
         division_export = client.get("/censeur/indicateurs/export.xlsx?term=Trimestre+1&division_name=Division+Anglais")
         assert division_export.status_code == 200
         assert division_export.data.startswith(b"PK")
