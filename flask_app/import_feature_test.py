@@ -65,7 +65,7 @@ def main():
 
         teacher_csv = (
             "Nom complet,Email,Téléphone,Département,Spécialité,Grade,Heures dues\n"
-            "Alice TCHUENTE,alice@example.cm,699000000,FT,Informatique,Grade local personnalisé,18\n"
+            "Alice TCHUENTE,alice@example.cm,699000000,FT,Informatique,Grade local personnalisé,30\n"
         ).encode()
         teacher_response = client.post("/directeur/utilisateurs/import", data={
             "department_id": str(department_id),
@@ -277,7 +277,7 @@ def main():
             teacher_user_id = Teacher.query.filter(Teacher.specialty == "Informatique").one().user_id
         custom_grade_update = client.post(f"/directeur/utilisateurs/{teacher_user_id}/modifier", data={
             "full_name": "Alice TCHUENTE", "email": "alice@example.cm", "phone": "699000000",
-            "grade": "Grade saisi librement", "specialty": "Informatique", "hours_due": "18",
+            "grade": "Grade saisi librement", "specialty": "Informatique", "hours_due": "30",
         })
         assert custom_grade_update.status_code in (302, 303)
 

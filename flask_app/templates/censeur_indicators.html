@@ -61,7 +61,7 @@
 {% macro ind_fields(ind) %}
 <div class="row g-2 mb-2">
   {% if current_user.role != 'chef_travaux' %}
-  <div class="col-6"><label style="font-size:11px;">Heures dues</label><input type="number" name="hours_due" class="form-control form-control-sm" value="{{ ind.hours_due if ind else 0 }}"></div>
+  <div class="col-6"><label style="font-size:11px;">Heures dues</label><select name="hours_due" class="form-select form-select-sm">{% for value in hours_due_options %}<option value="{{ value }}" {{ 'selected' if ind and ind.hours_due == value else '' }}>{{ value }}</option>{% endfor %}{% if ind and ind.hours_due not in hours_due_options %}<option value="{{ ind.hours_due }}" selected>{{ ind.hours_due }}</option>{% endif %}</select></div>
   <div class="col-6"><label style="font-size:11px;">Heures faites</label><input type="number" name="hours_done" class="form-control form-control-sm" value="{{ ind.hours_done if ind else 0 }}"></div>
   <div class="col-6"><label style="font-size:11px;">{{ "Prévues" if orientation_mode else "Leçons prévues" }}</label><input type="number" name="lessons_planned" class="form-control form-control-sm" value="{{ ind.lessons_planned if ind else 0 }}"></div>
   <div class="col-6"><label style="font-size:11px;">{{ "Faites" if orientation_mode else "Leçons faites" }}</label><input type="number" name="lessons_done" class="form-control form-control-sm" value="{{ ind.lessons_done if ind else 0 }}"></div>

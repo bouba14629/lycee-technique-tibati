@@ -17,7 +17,7 @@ report = {
     "skipped": 2,
     "errors": [
         _teacher_import_error(4, "Département", "Le département est absent ou introuvable.", "Choisissez un département existant ou indiquez son code exact."),
-        _teacher_import_error(7, "Heures dues", "La valeur n’est pas un nombre entier.", "Saisissez uniquement un nombre entier, par exemple 18."),
+        _teacher_import_error(7, "Heures dues", "La valeur n’est pas autorisée.", "Choisissez 30, 60, 90, 120 ou 150."),
     ],
     "has_more": False,
     "generated_at": "06/09/2026 09:00",
@@ -26,9 +26,9 @@ report = {
 workbook = import_report_workbook(report)
 loaded = load_workbook(BytesIO(workbook.getvalue()), data_only=True)
 rows = list(loaded.active.iter_rows(values_only=True))
-assert rows[6][:4] == ("Ligne", "Champ", "Problème", "Correction recommandée")
-assert rows[7][:4] == (4, "Département", "Le département est absent ou introuvable.", "Choisissez un département existant ou indiquez son code exact.")
-assert rows[8][0] == 7 and rows[8][1] == "Heures dues"
+header_row = next(index for index, row in enumerate(rows) if row[:4] == ("Ligne", "Champ", "Problème", "Correction recommandée"))
+assert rows[header_row + 1][:4] == (4, "Département", "Le département est absent ou introuvable.", "Choisissez un département existant ou indiquez son code exact.")
+assert rows[header_row + 2][0] == 7 and rows[header_row + 2][1] == "Heures dues"
 loaded.close()
 
 html = open(os.path.join(BASE_DIR, "templates/import_report.html"), encoding="utf-8").read()

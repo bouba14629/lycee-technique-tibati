@@ -39,7 +39,7 @@ def main():
 
         created = client.post("/directeur/utilisateurs/nouveau", data={
             "full_name": "Marie Nguemo", "role": "enseignant", "password": "SaisieManuelleInterdite!",
-            "grade": "PLET", "hours_due": "18",
+            "grade": "PLET", "hours_due": "30",
         })
         assert created.status_code in (302, 303)
         with app.app_context():

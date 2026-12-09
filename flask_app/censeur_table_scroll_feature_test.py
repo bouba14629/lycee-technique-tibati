@@ -38,3 +38,12 @@ def test_indicators_all_views_have_scroll_container_and_two_header_rows():
     assert template.index("Effectif par genre") < template.index("Moyennes ≥ 10 par genre")
     for label in ("Dues", "Faites", "Prévues", "Réalisés", "Filles", "Garçons", "Total"):
         assert label in template
+
+
+def test_hours_due_options_are_available_in_teacher_and_censeur_forms():
+    teacher_template = _template("teacher_indicators.html")
+    assert '<select name="hours_due"' in teacher_template
+    assert "ALLOWED_HOURS_DUE = (30, 60, 90, 120, 150)" in (ROOT / "enseignant_routes.py").read_text(encoding="utf-8")
+    assert "for value in allowed_hours_due" in teacher_template
+    assert '<select name="hours_due"' in template
+    assert "hours_due_options" in template

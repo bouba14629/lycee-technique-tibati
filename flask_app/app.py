@@ -1,6 +1,7 @@
 import os
 import json
 import random
+import re
 import secrets
 import sys
 from datetime import datetime, date, timedelta
@@ -792,7 +793,7 @@ def dashboard():
             # Un conseiller affecté à des cours dispose du même profil pédagogique
             # qu’un enseignant ; la création ne touche pas à ses identifiants.
             teacher = Teacher(user_id=user.id, specialty="Orientation Scolaire",
-                              grade=user.grade or "", hours_due=0)
+                              grade=user.grade or "", hours_due=30)
             db.session.add(teacher)
             db.session.commit()
         if teacher:
@@ -1087,10 +1088,30 @@ def internal_error(e):
 def health():
     return jsonify({"status": "ok", "service": "ltt", "environment": app.config["ENVIRONMENT"]})
 
+
+@app.get("/manus-routes.json")
+def manus_routes_manifest():
+    """Expose the public page routes for the managed Preview runtime."""
+    routes = []
+    for rule in app.url_map.iter_rules():
+        path = rule.rule
+        if (rule.endpoint == "manus_routes_manifest" or "GET" not in rule.methods
+                or path.startswith(("/api/", "/static/", "/manus-storage/", "/health"))):
+            continue
+        path = re.sub(r"<[^:>]+:([^>]+)>", r":\1", path)
+        path = re.sub(r"<([^>]+)>", r":\1", path)
+        if not path.startswith("/") or "//" in path or any(char.isspace() for char in path):
+            continue
+        endpoint_title = rule.endpoint.rsplit(".", 1)[-1].replace("_", " ").strip().title()
+        routes.append({"path": path, "title": endpoint_title[:256]})
+    routes.sort(key=lambda item: (item["path"], item["title"]))
+    return jsonify({"routes": routes})
+
+
 @app.after_request
 def add_security_headers(response):
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
-    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.pop("X-Frame-Options", None)
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     return response
 

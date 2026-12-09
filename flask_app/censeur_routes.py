@@ -16,6 +16,14 @@ from utils import (roles_required, check_schedule_conflict, DAYS, general_averag
                     bulletin_data, scheduled_courses_for_class, get_current_school_year, schedule_extra_hours)
 
 
+PEDAGOGICAL_HOURS_DUE_OPTIONS = (30, 60, 90, 120, 150)
+
+
+def _pedagogical_hours_due_allowed(value, current=None):
+    """Autorise les options officielles ou la réédition inchangée d’une ancienne valeur."""
+    return value in PEDAGOGICAL_HOURS_DUE_OPTIONS or (current is not None and value == current)
+
+
 def _is_stt_class(school_class):
     """Retourne vrai uniquement pour les classes rattachées à la section STT."""
     section = school_class.department.section if school_class and school_class.department else None
@@ -410,7 +418,7 @@ def censeur_schedule():
     for orientation_user in orientation_users:
         if orientation_user.teacher_profile is None:
             db.session.add(Teacher(user_id=orientation_user.id, specialty="Orientation Scolaire",
-                                   grade=orientation_user.grade or "", hours_due=0))
+                                   grade=orientation_user.grade or "", hours_due=30))
             created_orientation_profiles = True
     if created_orientation_profiles:
         db.session.commit()
@@ -2648,6 +2656,7 @@ def censeur_indicators():
         by_dept = sorted(by_dept.values(), key=lambda e: e["department"].name if e["department"] else "")
 
     return render_template("censeur_indicators.html", rows=rows, totals=totals, term=term, terms=TERMS,
+                            hours_due_options=PEDAGOGICAL_HOURS_DUE_OPTIONS,
                             missing=missing, view=view, by_dept=by_dept, custom_types=custom_types,
                             sequence=sequence, valid_sequences=valid_sequences, class_id=class_id, class_ids=class_ids,
                             course_id=course_id, assessment_id=assessment_id, scoped_classes=scoped_classes,
@@ -2754,6 +2763,13 @@ def censeur_indicator_edit(course_id):
     if user.role in ("conseiller_orientation", "chef_orientation"):
         planned_fields = ["hours_due", "lessons_planned", "tp_planned"]
         done_fields = ["hours_done", "lessons_done", "tp_done"]
+    if "hours_due" in planned_fields:
+        submitted_hours_due = request.form.get("hours_due", type=int)
+        current_hours_due = ind.hours_due if ind.id else None
+        if not _pedagogical_hours_due_allowed(submitted_hours_due, current=current_hours_due):
+            db.session.rollback()
+            flash("Les heures dues doivent être choisies parmi 30, 60, 90, 120 ou 150.", "danger")
+            return redirect(url_for("censeur_indicators", term=term))
     values = {field: request.form.get(field, 0, type=int) for field in planned_fields + done_fields}
     if user.role in ("conseiller_orientation", "chef_orientation"):
         ind.observations = request.form.get("observations", "").strip()

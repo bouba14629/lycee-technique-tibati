@@ -128,7 +128,7 @@ def import_template(kind):
         "eleves": ["Nom", "Prénom", "Nom complet", "Matricule", "Classe", "Code classe", "Sexe", "Date de naissance", "Lieu de naissance", "Redoublant", "Statut"],
     }
     examples = {
-        "enseignants": ["Marie NGONO", "marie.ngono@example.cm", "699000000", "ACA", "Bureautique", "PLET", 18],
+        "enseignants": ["Marie NGONO", "marie.ngono@example.cm", "699000000", "ACA", "Bureautique", "PLET", 30],
         "eleves": ["MBOG", "Paul", "", "", "1A ACA", "ACA-1A", "M", "2008-09-14", "Tibati", "Non", "Inscrit"],
     }
     workbook = Workbook()

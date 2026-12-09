@@ -167,7 +167,7 @@ class Teacher(db.Model):
     hire_date = db.Column(db.Date)
     department_id = db.Column(db.Integer, db.ForeignKey("department.id"))
     grade = db.Column(db.String(30), default="PLET")  # grade académique (PLEG, PLET, PCEG...)
-    hours_due = db.Column(db.Integer, default=18)  # heures dues hebdomadaires
+    hours_due = db.Column(db.Integer, default=30)  # heures dues hebdomadaires
     extra_hours = db.Column(db.Integer, default=0)  # heures supplémentaires
     user = db.relationship("User", foreign_keys=[user_id], backref=db.backref("teacher_profile", uselist=False))
     department = db.relationship("Department", backref="teachers")

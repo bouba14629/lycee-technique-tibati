@@ -268,7 +268,7 @@ def seed():
             db.session.flush()
             t = Teacher(user_id=u.id, specialty=dept.name, department_id=dept.id,
                         grade=random.choice(["PLEG", "PLET", "PCEG", "PCET", "IGE"]),
-                        hours_due=random.choice([15, 18, 20]),
+                        hours_due=random.choice([30, 60, 90, 120, 150]),
                         extra_hours=random.choice([0, 0, 0, 2, 4]),
                         hire_date=date(random.randint(2010, 2024), random.randint(1, 12), random.randint(1, 28)))
             db.session.add(t)
@@ -289,7 +289,7 @@ def seed():
         u.set_password_fast("Demo@2026")
         db.session.add(u); db.session.flush()
         t = Teacher(user_id=u.id, specialty=dept.name, department_id=dept.id, grade="PLET",
-                    hours_due=18, extra_hours=0, hire_date=date(2020, 9, 1))
+                    hours_due=30, extra_hours=0, hire_date=date(2020, 9, 1))
         db.session.add(t); db.session.flush()
         teachers.append(t)
         demo_teachers[dcode] = t

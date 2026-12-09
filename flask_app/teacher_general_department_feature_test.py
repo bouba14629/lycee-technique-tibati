@@ -43,7 +43,7 @@ with app.app_context():
             "department_id": "",
             "specialty": "Mathématiques",
             "grade": "PLEG",
-            "hours_due": "18",
+            "hours_due": "30",
         })
         assert created.status_code in (302, 303)
         teacher_user = User.query.filter_by(full_name="Mathieu Général").one()

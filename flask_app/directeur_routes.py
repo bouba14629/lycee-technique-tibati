@@ -25,6 +25,22 @@ from utils import (roles_required, notify, user_scoped_department_ids, generate_
                    LEVEL_ORDER, REPEAT_IF_FAILURE_LEVELS)
 
 
+ACCOUNT_HOURS_DUE_OPTIONS = (30, 60, 90, 120, 150)
+
+
+def _account_hours_due_value(raw_value, current=None):
+    """Valide une nouvelle valeur tout en conservant une ancienne valeur existante."""
+    if raw_value is None or str(raw_value).strip() == "":
+        return current if current is not None else ACCOUNT_HOURS_DUE_OPTIONS[0]
+    try:
+        value = int(raw_value)
+    except (TypeError, ValueError):
+        return None
+    if value in ACCOUNT_HOURS_DUE_OPTIONS or (current is not None and value == current):
+        return value
+    return None
+
+
 CLASS_LEVEL_LABELS = {
     "1A": "PREMIERE ANNEE",
     "2A": "DEUXIEME ANNEE",
@@ -253,7 +269,8 @@ def dir_users():
     return render_template("dir_users.html", users=users, role_filter=role_filter, search=search,
                             sort=sort, sort_dir=sort_dir,
                             sections=sections, staff_grades=STAFF_GRADES,
-                            available_students=available_students, teachers=teachers)
+                            available_students=available_students, teachers=teachers,
+                            hours_due_options=ACCOUNT_HOURS_DUE_OPTIONS)
 
 
 @app.route("/directeur/utilisateurs/export.xlsx")
@@ -311,6 +328,17 @@ def dir_user_new():
         if civility and civility not in {"Mme.", "M."}:
             flash("La civilité doit être Mme. ou M.", "warning")
             return redirect(url_for("dir_user_new"))
+        hours_due = None
+        if role in ("enseignant", "conseiller_orientation"):
+            raw_hours_due = (request.form.get("hours_due_enseignant") if role == "enseignant"
+                             else request.form.get("hours_due"))
+            if raw_hours_due is None:
+                raw_hours_due = (request.form.get("hours_due") if role == "enseignant"
+                                 else request.form.get("hours_due_enseignant"))
+            hours_due = _account_hours_due_value(raw_hours_due)
+            if hours_due is None:
+                flash("Les heures dues doivent être choisies parmi 30, 60, 90, 120 ou 150.", "warning")
+                return redirect(url_for("dir_user_new"))
         uname = gen_username(full_name)
         temp_pw = generate_account_password(full_name, role)
         u = User(username=uname, role=role, full_name=full_name, email=email, phone=phone, civility=civility or None,
@@ -323,7 +351,6 @@ def dir_user_new():
         db.session.flush()
         if role in ("enseignant", "conseiller_orientation"):
             dept_id = request.form.get("department_id", type=int)
-            hours_due = request.form.get("hours_due", request.form.get("hours_due_enseignant", 18), type=int)
             t = Teacher(user_id=u.id,
                         specialty=request.form.get("specialty", "Orientation Scolaire" if role == "conseiller_orientation" else ""),
                         department_id=dept_id if role == "enseignant" else None,
@@ -334,7 +361,8 @@ def dir_user_new():
         db.session.commit()
         flash(f"Compte créé — identifiant : {uname} — mot de passe : {temp_pw}", "success")
         return redirect(url_for("dir_users"))
-    return render_template("dir_user_new.html", departments=departments, sections=sections, teachers=teachers)
+    return render_template("dir_user_new.html", departments=departments, sections=sections, teachers=teachers,
+                           hours_due_options=ACCOUNT_HOURS_DUE_OPTIONS)
 
 
 def _intendant_filter_context(values):
@@ -587,11 +615,14 @@ def teachers_import():
         dept_code = str(data.get("departement") or data.get("filiere") or "").strip()
         specialty = str(data.get("specialite") or data.get("matiere") or "").strip()
         grade = str(data.get("grade") or "").strip()
-        hours_due = data.get("heures dues") or data.get("heures") or 18
-        try:
-            hours_due = int(hours_due)
-        except (TypeError, ValueError):
-            hours_due = 18
+        raw_hours_due = data.get("heures dues")
+        if raw_hours_due is None or str(raw_hours_due).strip() == "":
+            raw_hours_due = data.get("heures")
+        hours_due = _account_hours_due_value(raw_hours_due)
+        if hours_due is None:
+            skipped += 1
+            skipped_reasons.append(f"Heures dues invalides pour {full_name} : choisissez 30, 60, 90, 120 ou 150.")
+            continue
         dept = depts_by_code.get(dept_code.lower()) or default_department
         if dept_code and not dept:
             skipped += 1
@@ -647,6 +678,13 @@ def dir_user_reset(user_id):
 @roles_required("directeur")
 def dir_user_edit(user_id):
     u = User.query.get_or_404(user_id)
+    hours_due = None
+    if u.role in ("enseignant", "conseiller_orientation"):
+        current_hours_due = u.teacher_profile.hours_due if u.teacher_profile else None
+        hours_due = _account_hours_due_value(request.form.get("hours_due"), current=current_hours_due)
+        if hours_due is None:
+            flash("Les heures dues doivent être choisies parmi 30, 60, 90, 120 ou 150.", "warning")
+            return redirect(url_for("dir_users", role=request.form.get("role_filter", u.role)))
     if u.role == "eleve" and u.student_profile:
         first_name = request.form.get("first_name", u.student_profile.first_name).strip()
         last_name = request.form.get("last_name", u.student_profile.last_name).replace(".", "").strip()
@@ -677,7 +715,7 @@ def dir_user_edit(user_id):
         if teacher:
             teacher.specialty = request.form.get("specialty", teacher.specialty)
             teacher.grade = grade
-            teacher.hours_due = request.form.get("hours_due", teacher.hours_due, type=int)
+            teacher.hours_due = hours_due
     elif u.role == "parent" and u.parent_profile:
         u.parent_profile.phone = request.form.get("phone", u.parent_profile.phone or "").strip()
         u.parent_profile.profession = request.form.get("profession", u.parent_profile.profession or "").strip()

@@ -71,13 +71,13 @@ with app.app_context():
 
         unscheduled_form = client.get(f"/enseignant/indicateurs?class_id={class_without_schedule.id}")
         assert unscheduled_form.status_code == 200
-        assert b'<option value="36"' in unscheduled_form.data
+        assert b'<option value="30"' in unscheduled_form.data
         assert b'Toutes les classes de l\'\xc3\xa9tablissement sont propos\xc3\xa9es' not in unscheduled_form.data
         assert Course.query.filter_by(teacher_id=counselor.id, class_id=class_without_schedule.id).count() == 0
 
         save = client.post("/enseignant/indicateurs", data={
             "class_id": class_without_schedule.id,
-            "hours_due": 36,
+            "hours_due": 60,
             "hours_done": 12,
             "lessons_planned": 10,
             "lessons_done": 4,
@@ -93,7 +93,7 @@ with app.app_context():
         assert indicator_course.subject.name == "Orientation Scolaire"
         assert not indicator_course.schedule_entries
         indicator = TeacherIndicator.query.filter_by(course_id=indicator_course.id, teacher_id=counselor.id).one()
-        assert indicator.hours_due == 36 and indicator.observations.startswith("Suivi")
+        assert indicator.hours_due == 60 and indicator.observations.startswith("Suivi")
 
         switch_user(client, chief_user)
         chief_summary = client.get("/censeur/indicateurs")

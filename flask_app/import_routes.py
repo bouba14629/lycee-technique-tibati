@@ -225,7 +225,7 @@ def _preview_student_rows(rows, chosen_class, classes_by_identifier=None, depart
 
 
 def teachers_import_v2():
-    from directeur_routes import gen_username
+    from directeur_routes import gen_username, _account_hours_due_value
 
     file = request.files.get("import_file")
     if not file or not file.filename:
@@ -256,10 +256,9 @@ def teachers_import_v2():
             skipped += 1; errors.append(_teacher_import_error(line_number, "Département", "Le département est absent ou introuvable.", "Indiquez le code exact d’un département existant ou choisissez un département par défaut.")); continue
         if email and User.query.filter_by(email=email).first():
             skipped += 1; errors.append(_teacher_import_error(line_number, "Email", f"L’adresse est déjà utilisée ({email}).", "Utilisez une adresse différente ou laissez la cellule vide si l’email est facultatif.")); continue
-        try:
-            hours_due = int(get_value(row, "heures dues", "heures") or 18)
-        except ValueError:
-            skipped += 1; errors.append(_teacher_import_error(line_number, "Heures dues", "La valeur n’est pas un nombre entier.", "Saisissez uniquement un nombre entier, par exemple 18.")); continue
+        hours_due = _account_hours_due_value(get_value(row, "heures dues", "heures"))
+        if hours_due is None:
+            skipped += 1; errors.append(_teacher_import_error(line_number, "Heures dues", "La valeur n’est pas autorisée.", "Choisissez 30, 60, 90, 120 ou 150.")); continue
         username = gen_username(full_name)
         if User.query.filter_by(username=username).first():
             skipped += 1

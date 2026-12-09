@@ -7,10 +7,17 @@ from utils import roles_required, notify, TERMS, TERM_SEQUENCES, OFFICIAL_PERIOD
 
 DAY_EN = {"Lundi": "MONDAY", "Mardi": "TUESDAY", "Mercredi": "WEDNESDAY", "Jeudi": "THURSDAY",
           "Vendredi": "FRIDAY", "Samedi": "SATURDAY"}
-ALLOWED_HOURS_DUE = (22, 25, 44, 50, 66, 75, 88, 100, 110, 125, 132, 154, 176)
-COUNSELOR_ALLOWED_HOURS_DUE = (22, 25, 36, 44, 50, 66, 75, 88, 100, 110, 125, 132, 154, 176)
+ALLOWED_HOURS_DUE = (30, 60, 90, 120, 150)
+COUNSELOR_ALLOWED_HOURS_DUE = ALLOWED_HOURS_DUE
+LEGACY_HOURS_DUE = (22, 25, 36, 44, 50, 66, 75, 88, 100, 110, 125, 132, 154, 176)
+ALL_ALLOWED_HOURS_DUE = frozenset(ALLOWED_HOURS_DUE + LEGACY_HOURS_DUE)
 GRADE_EDIT_WINDOW_DAYS = 5
 GRADE_ENTRY_WINDOW_DAYS = 5
+
+
+def _hours_due_allowed_for_record(value, current=None):
+    """Autorise les cinq options et la réédition inchangée d’une valeur historique."""
+    return value in ALLOWED_HOURS_DUE or (current is not None and value == current)
 
 
 def _parse_grade_value(raw_value):
@@ -764,7 +771,14 @@ def teacher_indicators():
                                          for item in target_courses):
                 abort(403)
             submitted_hours_due = request.form.get("hours_due", type=int)
-            if submitted_hours_due not in allowed_hours_due:
+            existing_hours_due = {
+                indicator.hours_due
+                for indicator in TeacherIndicator.query.filter(
+                    TeacherIndicator.course_id.in_([item.id for item in target_courses]),
+                    TeacherIndicator.term == term,
+                ).all()
+            }
+            if not _hours_due_allowed_for_record(submitted_hours_due) and submitted_hours_due not in existing_hours_due:
                 flash("Les heures dues doivent être choisies dans la liste autorisée.", "danger")
                 return redirect(url_for("teacher_indicators", group_level=group_level, group_subject_id=group_subject_id))
             planned_fields = ("hours_due", "lessons_planned", "digital_lessons_planned", "tp_planned", "digital_tp_planned")
@@ -815,14 +829,14 @@ def teacher_indicators():
         if not course:
             flash("Veuillez choisir une classe et une matière.", "warning")
             return redirect(url_for("teacher_indicators"))
-        submitted_hours_due = request.form.get("hours_due", type=int)
-        if submitted_hours_due not in allowed_hours_due:
-            flash("Les heures dues doivent être choisies dans la liste autorisée.", "danger")
-            return redirect(url_for("teacher_indicators", **({"class_id": course.class_id} if is_counselor else {"course_id": course.id})))
         ind = TeacherIndicator.query.filter_by(course_id=course.id, term=term).first()
         if not ind:
             ind = TeacherIndicator(teacher_id=teacher.id, course_id=course.id, term=term)
             db.session.add(ind)
+        submitted_hours_due = request.form.get("hours_due", type=int)
+        if not _hours_due_allowed_for_record(submitted_hours_due, getattr(ind, "hours_due", None) if ind.id else None):
+            flash("Les heures dues doivent être choisies dans la liste autorisée.", "danger")
+            return redirect(url_for("teacher_indicators", **({"class_id": course.class_id} if is_counselor else {"course_id": course.id})))
         # Les dix indicateurs standards peuvent tous être corrigés puis
         # enregistrés par l'enseignant : une seule modification suffit à
         # déverrouiller la saisie des notes.
