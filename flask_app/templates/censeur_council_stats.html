@@ -29,7 +29,7 @@
       <option value="">Toutes les divisions pédagogiques</option>
       {% for division in available_divisions %}<option value="{{ division }}" {{ 'selected' if division_name==division }}>{{ division }}</option>{% endfor %}
     </select>
-    <select name="sequence" class="form-select" style="max-width:180px;" aria-label="Filtrer par évaluation">
+    <select name="sequence" class="form-select" style="max-width:180px;" onchange="this.form.submit()" aria-label="Filtrer automatiquement par évaluation">
       <option value="">Synthèse trimestrielle</option>
       {% for seq in valid_sequences %}<option value="{{ seq }}" {{ 'selected' if sequence==seq }}>Évaluation {{ seq }}</option>{% endfor %}
     </select>

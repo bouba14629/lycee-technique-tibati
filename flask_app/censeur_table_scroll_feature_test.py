@@ -57,5 +57,8 @@ def test_sequence_filters_are_presented_as_evaluations():
     stats = _template("censeur_council_stats.html")
     for template in (indicators, stats):
         assert 'name="sequence"' in template
+        assert 'onchange="this.form.submit()"' in template
         assert "Toutes les évaluations" in template or "Synthèse trimestrielle" in template
         assert "Évaluation {{ seq }}" in template
+    assert 'name="assessment_id"' in indicators
+    assert 'name="assessment_id" class="form-select" style="max-width:260px;" onchange="this.form.submit()"' in indicators

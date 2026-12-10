@@ -111,7 +111,7 @@ function populateGenericIndicator(select) {
       <select name="term" class="form-select" style="max-width:220px;" onchange="this.form.submit()">
         {% for t in terms %}<option value="{{ t }}" {{ 'selected' if term==t }}>{{ t }}</option>{% endfor %}
       </select>
-      <select name="sequence" class="form-select" style="max-width:150px;" aria-label="Filtrer par évaluation">
+      <select name="sequence" class="form-select" style="max-width:150px;" onchange="this.form.submit()" aria-label="Filtrer automatiquement par évaluation">
         <option value="">Toutes les évaluations</option>
         {% for seq in valid_sequences %}<option value="{{ seq }}" {{ 'selected' if sequence==seq }}>Évaluation {{ seq }}</option>{% endfor %}
       </select>
@@ -131,7 +131,7 @@ function populateGenericIndicator(select) {
       </select>{% endif %}
       <label class="form-label mb-0" style="font-size:11px;">Du <input type="date" name="date_from" class="form-control form-control-sm" value="{{ date_from.isoformat() if date_from else '' }}" onchange="this.form.submit()"></label>
       <label class="form-label mb-0" style="font-size:11px;">Au <input type="date" name="date_to" class="form-control form-control-sm" value="{{ date_to.isoformat() if date_to else '' }}" onchange="this.form.submit()"></label>
-      <select name="assessment_id" class="form-select" style="max-width:260px;">
+      <select name="assessment_id" class="form-select" style="max-width:260px;" onchange="this.form.submit()" aria-label="Filtrer automatiquement par évaluation planifiée">
         <option value="">Toutes les évaluations</option>
         {% for item in available_assessments %}<option value="{{ item.id }}" {{ 'selected' if assessment_id==item.id }}>Évaluation {{ item.sequence }} · {{ item.course.school_class.code or 'Sans code' }} · {{ item.course.subject.name }} — {{ item.title }}</option>{% endfor %}
       </select>
