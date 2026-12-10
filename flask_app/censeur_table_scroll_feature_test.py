@@ -50,3 +50,12 @@ def test_hours_due_options_are_available_in_teacher_and_censeur_forms():
     assert "for value in allowed_hours_due" in teacher_template
     assert '<select name="hours_due"' in template
     assert "hours_due_options" in template
+
+
+def test_sequence_filters_are_presented_as_evaluations():
+    indicators = _template("censeur_indicators.html")
+    stats = _template("censeur_council_stats.html")
+    for template in (indicators, stats):
+        assert 'name="sequence"' in template
+        assert "Toutes les évaluations" in template or "Synthèse trimestrielle" in template
+        assert "Évaluation {{ seq }}" in template

@@ -126,7 +126,7 @@ with app.app_context():
         assert indicators.status_code == 200
         assert b"R\xc3\xa9sultats des \xc3\xa9valuations" in indicators.data and b"100%" in indicators.data
         sequence_stats = client.get("/censeur/conseil-de-classe/statistiques?term=Trimestre+1&sequence=1")
-        assert sequence_stats.status_code == 200 and b"S\xc3\xa9quence 1" in sequence_stats.data
+        assert sequence_stats.status_code == 200 and b"\xc3\x89valuation 1" in sequence_stats.data
         sequence_export = client.get("/censeur/conseil-de-classe/statistiques/export.xlsx?term=Trimestre+1&sequence=1")
         assert sequence_export.status_code == 200 and sequence_export.data[:2] == b"PK"
         detailed_stats_url = f"/censeur/conseil-de-classe/statistiques?term=Trimestre+1&class_id={school_class.id}&course_id={course.id}&assessment_id={assessment.id}"

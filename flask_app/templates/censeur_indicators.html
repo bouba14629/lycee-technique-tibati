@@ -111,9 +111,9 @@ function populateGenericIndicator(select) {
       <select name="term" class="form-select" style="max-width:220px;" onchange="this.form.submit()">
         {% for t in terms %}<option value="{{ t }}" {{ 'selected' if term==t }}>{{ t }}</option>{% endfor %}
       </select>
-      <select name="sequence" class="form-select" style="max-width:150px;">
-        <option value="">Toutes les séquences</option>
-        {% for seq in valid_sequences %}<option value="{{ seq }}" {{ 'selected' if sequence==seq }}>Séquence {{ seq }}</option>{% endfor %}
+      <select name="sequence" class="form-select" style="max-width:150px;" aria-label="Filtrer par évaluation">
+        <option value="">Toutes les évaluations</option>
+        {% for seq in valid_sequences %}<option value="{{ seq }}" {{ 'selected' if sequence==seq }}>Évaluation {{ seq }}</option>{% endfor %}
       </select>
       <select name="department_id" class="form-select" style="max-width:220px;" onchange="Array.from(this.form.elements.class_ids.options).forEach(o=>o.selected=false); Array.from(this.form.elements.subject_ids.options).forEach(o=>o.selected=false); this.form.elements.assessment_id.value=''; this.form.submit()">
         <option value="">Tous les départements</option>
@@ -133,7 +133,7 @@ function populateGenericIndicator(select) {
       <label class="form-label mb-0" style="font-size:11px;">Au <input type="date" name="date_to" class="form-control form-control-sm" value="{{ date_to.isoformat() if date_to else '' }}" onchange="this.form.submit()"></label>
       <select name="assessment_id" class="form-select" style="max-width:260px;">
         <option value="">Toutes les évaluations</option>
-        {% for item in available_assessments %}<option value="{{ item.id }}" {{ 'selected' if assessment_id==item.id }}>S{{ item.sequence }} · {{ item.course.school_class.code or 'Sans code' }} · {{ item.course.subject.name }} — {{ item.title }}</option>{% endfor %}
+        {% for item in available_assessments %}<option value="{{ item.id }}" {{ 'selected' if assessment_id==item.id }}>Évaluation {{ item.sequence }} · {{ item.course.school_class.code or 'Sans code' }} · {{ item.course.subject.name }} — {{ item.title }}</option>{% endfor %}
       </select>
       <select name="view" class="form-select" style="max-width:220px;" onchange="this.form.submit()">
         <option value="cours" {{ 'selected' if view=='cours' }}>Vue par classe / matière</option>

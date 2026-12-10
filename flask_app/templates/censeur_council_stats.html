@@ -14,7 +14,7 @@
 {% endblock %}
 {% block title %}Fiche statistique du conseil de classe{% endblock %}
 {% block page_title %}Fiche statistique — Résultats pédagogiques{% endblock %}
-{% block page_subtitle %}Calculée automatiquement à partir des notes saisies — {{ term }}{{ ' · Séquence ' ~ sequence if sequence else '' }} · {{ current_user.scope_label if current_user.role != 'directeur' else 'Établissement' }}{% endblock %}
+{% block page_subtitle %}Calculée automatiquement à partir des notes saisies — {{ term }}{{ ' · Évaluation ' ~ sequence if sequence else '' }} · {{ current_user.scope_label if current_user.role != 'directeur' else 'Établissement' }}{% endblock %}
 {% block content %}
 <div class="mb-3 no-print d-flex justify-content-between align-items-center">
   <form method="GET" class="d-flex flex-wrap gap-2">
@@ -29,9 +29,9 @@
       <option value="">Toutes les divisions pédagogiques</option>
       {% for division in available_divisions %}<option value="{{ division }}" {{ 'selected' if division_name==division }}>{{ division }}</option>{% endfor %}
     </select>
-    <select name="sequence" class="form-select" style="max-width:180px;">
+    <select name="sequence" class="form-select" style="max-width:180px;" aria-label="Filtrer par évaluation">
       <option value="">Synthèse trimestrielle</option>
-      {% for seq in valid_sequences %}<option value="{{ seq }}" {{ 'selected' if sequence==seq }}>Séquence {{ seq }}</option>{% endfor %}
+      {% for seq in valid_sequences %}<option value="{{ seq }}" {{ 'selected' if sequence==seq }}>Évaluation {{ seq }}</option>{% endfor %}
     </select>
     <select id="council-class-ids" name="class_ids" class="form-select" style="min-width:190px; max-width:250px;" multiple size="4" aria-label="Sélection multiple de classes">
       {% for item in available_classes %}<option value="{{ item.id }}" {{ 'selected' if item.id in class_ids }}>{{ item.code or 'Sans code' }}</option>{% endfor %}
